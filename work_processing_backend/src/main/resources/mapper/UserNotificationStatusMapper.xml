@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.mapper.UserNotificationStatusMapper">
+
+    <resultMap id="UserNotificationStatusResultMap" type="com.fmtsw.entity.UserNotificationStatus">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="notificationId" column="notification_id"/>
+        <result property="isRead" column="is_read"/>
+        <result property="isHidden" column="is_hidden"/>
+        <result property="readAt" column="read_at"/>
+        <result property="hiddenAt" column="hidden_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findByUserAndNotification" resultMap="UserNotificationStatusResultMap">
+        select *
+        from sys_user_notification_status
+        where user_id = #{userId}
+          and notification_id = #{notificationId}
+        limit 1
+    </select>
+
+    <insert id="insertOrUpdate" parameterType="com.fmtsw.entity.UserNotificationStatus">
+        insert into sys_user_notification_status (user_id, notification_id, is_read, is_hidden, read_at, hidden_at, created_at, updated_at)
+        values (#{userId}, #{notificationId}, #{isRead}, #{isHidden}, #{readAt}, #{hiddenAt}, #{createdAt}, #{updatedAt})
+        on duplicate key update
+            is_read = values(is_read),
+            is_hidden = values(is_hidden),
+            read_at = values(read_at),
+            hidden_at = values(hidden_at),
+            updated_at = values(updated_at)
+    </insert>
+
+    <update id="markAsRead">
+        insert into sys_user_notification_status (user_id, notification_id, is_read, is_hidden, read_at, created_at, updated_at)
+        values (#{userId}, #{notificationId}, 1, 0, #{readAt}, now(), now())
+        on duplicate key update
+            is_read = 1,
+            read_at = #{readAt},
+            updated_at = now()
+    </update>
+
+    <update id="markAsHidden">
+        insert into sys_user_notification_status (user_id, notification_id, is_hidden, hidden_at, created_at, updated_at)
+        values (#{userId}, #{notificationId}, 1, #{hiddenAt}, now(), now())
+        on duplicate key update
+            is_hidden = 1,
+            hidden_at = #{hiddenAt},
+            updated_at = now()
+    </update>
+
+    <update id="markAllAsRead">
+        insert into sys_user_notification_status (user_id, notification_id, is_read, read_at, created_at, updated_at)
+        select #{userId}, n.notification_id, 1, #{readAt}, now(), now()
+        from sys_order_notification n
+        where not exists (
+            select 1 from sys_user_notification_status s
+            where s.user_id = #{userId} and s.notification_id = n.notification_id
+        )
+        on duplicate key update
+            is_read = 1,
+            read_at = #{readAt},
+            updated_at = now()
+    </update>
+
+    <update id="markAllAsHidden">
+        insert into sys_user_notification_status (user_id, notification_id, is_hidden, hidden_at, created_at, updated_at)
+        select #{userId}, n.notification_id, 1, #{hiddenAt}, now(), now()
+        from sys_order_notification n
+        where not exists (
+            select 1 from sys_user_notification_status s
+            where s.user_id = #{userId} and s.notification_id = n.notification_id
+        )
+        on duplicate key update
+            is_hidden = 1,
+            hidden_at = #{hiddenAt},
+            updated_at = now()
+    </update>
+
+    <select id="findVisibleNotificationIds" parameterType="long" resultType="string">
+        select n.notification_id
+        from sys_order_notification n
+        left join sys_user_notification_status s
+            on s.user_id = #{userId} and s.notification_id = n.notification_id
+        where s.id is null or s.is_hidden = 0
+        order by n.notification_time desc
+    </select>
+
+    <select id="findUnreadNotificationIds" parameterType="long" resultType="string">
+        select n.notification_id
+        from sys_order_notification n
+        left join sys_user_notification_status s
+            on s.user_id = #{userId} and s.notification_id = n.notification_id
+        where (s.id is null or (s.is_hidden = 0 and (s.is_read = 0 or s.is_read is null)))
+        order by n.notification_time desc
+    </select>
+
+    <select id="findHiddenNotificationIds" parameterType="long" resultType="string">
+        select notification_id
+        from sys_user_notification_status
+        where user_id = #{userId}
+          and is_hidden = 1
+    </select>
+
+    <delete id="deleteByUserId" parameterType="long">
+        delete from sys_user_notification_status
+        where user_id = #{userId}
+    </delete>
+
+</mapper>
+

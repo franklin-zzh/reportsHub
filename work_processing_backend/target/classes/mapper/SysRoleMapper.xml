@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.mapper.SysRoleMapper">
+
+    <resultMap id="SysRoleResultMap" type="com.fmtsw.entity.SysRole">
+        <id property="id" column="id"/>
+        <result property="code" column="code"/>
+        <result property="name" column="name"/>
+        <result property="description" column="description"/>
+        <result property="status" column="status"/>
+        <result property="builtIn" column="built_in"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findById" parameterType="long" resultMap="SysRoleResultMap">
+        select *
+        from sys_role
+        where id = #{id}
+    </select>
+
+    <select id="findByCode" parameterType="string" resultMap="SysRoleResultMap">
+        select *
+        from sys_role
+        where code = #{code}
+        limit 1
+    </select>
+
+    <select id="findAll" resultMap="SysRoleResultMap">
+        select *
+        from sys_role
+        order by created_at desc
+    </select>
+
+    <insert id="insert" parameterType="com.fmtsw.entity.SysRole" useGeneratedKeys="true" keyProperty="id">
+        insert into sys_role (code, name, description, status, built_in, created_at, updated_at)
+        values (#{code}, #{name}, #{description}, #{status}, #{builtIn}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <update id="update" parameterType="com.fmtsw.entity.SysRole">
+        update sys_role
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="builtIn != null">built_in = #{builtIn},</if>
+            updated_at = #{updatedAt}
+        </set>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteById" parameterType="long">
+        delete
+        from sys_role
+        where id = #{id}
+    </delete>
+
+    <select id="countAll" resultType="long">
+        select count(1)
+        from sys_role
+    </select>
+
+    <select id="selectPermissionsByRoleId" resultType="com.fmtsw.entity.SysPermission">
+        select p.*
+        from sys_permission p
+                 inner join sys_role_permission rp on p.id = rp.permission_id
+        where rp.role_id = #{roleId}
+        order by p.sort asc, p.id asc
+    </select>
+
+    <delete id="deleteRolePermissions">
+        delete
+        from sys_role_permission
+        where role_id = #{roleId}
+    </delete>
+
+    <insert id="insertRolePermission">
+        insert into sys_role_permission (role_id, permission_id, created_at)
+        values (#{roleId}, #{permissionId}, now())
+    </insert>
+</mapper>
+

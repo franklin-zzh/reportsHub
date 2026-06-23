@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.fmtsw.mapper.OrderAttachmentMapper">
+
+    <resultMap id="OrderAttachmentResultMap" type="com.fmtsw.entity.OrderAttachment">
+        <id property="attachmentId" column="attachment_id"/>
+        <result property="serviceBillId" column="service_bill_id"/>
+        <result property="attachmentType" column="attachment_type"/>
+        <result property="fileUrl" column="file_url"/>
+        <result property="fileName" column="file_name"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <insert id="insertAttachment" parameterType="com.fmtsw.entity.OrderAttachment" 
+            useGeneratedKeys="true" keyProperty="attachmentId">
+        INSERT INTO order_attachments (
+            service_bill_id, attachment_type, file_url, file_name, file_size, created_at
+        ) VALUES (
+            #{serviceBillId}, #{attachmentType}, #{fileUrl}, #{fileName}, #{fileSize}, #{createdAt}
+        )
+    </insert>
+
+    <insert id="insertBatchAttachments" parameterType="java.util.List" 
+            useGeneratedKeys="true" keyProperty="attachmentId">
+        INSERT INTO order_attachments (
+            service_bill_id, attachment_type, file_url, file_name, file_size, created_at
+        ) VALUES
+        <foreach collection="attachments" item="item" separator=",">
+            (#{item.serviceBillId}, #{item.attachmentType}, #{item.fileUrl}, #{item.fileName}, #{item.fileSize}, #{item.createdAt})
+        </foreach>
+    </insert>
+
+    <select id="selectByServiceBillId" parameterType="java.lang.Long" resultMap="OrderAttachmentResultMap">
+        SELECT attachment_id, service_bill_id, attachment_type, file_url, file_name, file_size, created_at
+        FROM order_attachments
+        WHERE service_bill_id = #{serviceBillId}
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="selectByServiceBillIdAndType" resultMap="OrderAttachmentResultMap">
+        SELECT attachment_id, service_bill_id, attachment_type, file_url, file_name, file_size, created_at
+        FROM order_attachments
+        WHERE service_bill_id = #{serviceBillId} AND attachment_type = #{attachmentType}
+        ORDER BY created_at DESC
+    </select>
+
+    <delete id="deleteByServiceBillId" parameterType="java.lang.Long">
+        DELETE FROM order_attachments WHERE service_bill_id = #{serviceBillId}
+    </delete>
+
+    <delete id="deleteByAttachmentId" parameterType="java.lang.Long">
+        DELETE FROM order_attachments WHERE attachment_id = #{attachmentId}
+    </delete>
+
+</mapper>

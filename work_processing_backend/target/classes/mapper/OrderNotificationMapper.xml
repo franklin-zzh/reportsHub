@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.mapper.OrderNotificationMapper">
+
+    <resultMap id="OrderNotificationResultMap" type="com.fmtsw.entity.OrderNotification">
+        <id property="id" column="id"/>
+        <result property="notificationId" column="notification_id"/>
+        <result property="orderId" column="order_id"/>
+        <result property="type" column="type"/>
+        <result property="typeDescription" column="type_description"/>
+        <result property="message" column="message"/>
+        <result property="notificationTime" column="notification_time"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findByNotificationId" parameterType="string" resultMap="OrderNotificationResultMap">
+        select *
+        from sys_order_notification
+        where notification_id = #{notificationId}
+        limit 1
+    </select>
+
+    <insert id="insert" parameterType="com.fmtsw.entity.OrderNotification" useGeneratedKeys="true" keyProperty="id">
+        insert into sys_order_notification (notification_id, order_id, type, type_description, message, notification_time, created_at)
+        values (#{notificationId}, #{orderId}, #{type}, #{typeDescription}, #{message}, #{notificationTime}, #{createdAt})
+    </insert>
+
+    <select id="findAll" resultMap="OrderNotificationResultMap">
+        select *
+        from sys_order_notification
+        order by notification_time desc
+    </select>
+
+    <select id="findByOrderId" parameterType="long" resultMap="OrderNotificationResultMap">
+        select *
+        from sys_order_notification
+        where order_id = #{orderId}
+        order by notification_time desc
+    </select>
+
+    <select id="findByIds" resultMap="OrderNotificationResultMap">
+        select *
+        from sys_order_notification
+        where notification_id in
+        <foreach item="item" index="index" collection="notificationIds" open="(" separator="," close=")">
+            #{item}
+        </foreach>
+        order by notification_time desc
+    </select>
+
+</mapper>
+

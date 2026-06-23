@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.mapper.SampleInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.fmtsw.entity.SampleInfo">
+        <id column="sample_id" property="sampleId" jdbcType="BIGINT"/>
+        <result column="item_id" property="itemId" jdbcType="BIGINT"/>
+        <result column="sampler_code" property="samplerCode" jdbcType="VARCHAR"/>
+        <result column="sample_purpose" property="samplePurpose" jdbcType="TINYINT"/>
+        <result column="stop_bind_sample_code" property="stopBindSampleCode" jdbcType="TINYINT"/>
+        <result column="submission_count" property="submissionCount" jdbcType="INTEGER"/>
+        <result column="sampling_type" property="samplingType" jdbcType="TINYINT"/>
+        <result column="histologic_origin" property="histologicOrigin" jdbcType="CLOB"/>
+        <result column="time_sampling" property="timeSampling" jdbcType="TIMESTAMP"/>
+        <result column="sample_receive_time" property="sampleReceiveTime" jdbcType="TIMESTAMP"/>
+        <result column="confirmed" property="confirmed" jdbcType="TINYINT"/>
+        <result column="sample_type_name" property="sampleTypeName" jdbcType="VARCHAR"/>
+        <result column="identity_code" property="identityCode" jdbcType="VARCHAR"/>
+        <result column="identity_desc" property="identityDesc" jdbcType="CLOB"/>
+        <result column="identity_name" property="identityName" jdbcType="VARCHAR"/>
+        <result column="created_at" property="createdAt" jdbcType="TIMESTAMP"/>
+        <result column="report_time" property="reportTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        sample_id, item_id, sampler_code, sample_purpose, stop_bind_sample_code, submission_count,
+        sampling_type, histologic_origin, time_sampling, sample_receive_time, confirmed,
+        sample_type_name, identity_code, identity_desc, identity_name, created_at, report_time
+    </sql>
+
+    <select id="selectByItemId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM sample_info
+        WHERE item_id = #{itemId}
+    </select>
+
+    <select id="selectByItemIds" resultMap="BaseResultMap">
+        SELECT /*+ USE_INDEX(sample_info, idx_item_id) */
+        <include refid="Base_Column_List"/>
+        FROM sample_info
+        WHERE item_id IN
+        <foreach collection="itemIds" item="itemId" open="(" close=")" separator=",">
+            #{itemId}
+        </foreach>
+        ORDER BY item_id
+    </select>
+
+    <insert id="insertSampleInfo" parameterType="com.fmtsw.entity.SampleInfo" 
+            useGeneratedKeys="true" keyProperty="sampleId">
+        INSERT INTO sample_info (
+            item_id, sampler_code, sample_purpose, stop_bind_sample_code, sampling_type,
+            histologic_origin, time_sampling, sample_receive_time, confirmed, sample_type_name,
+            identity_code, identity_desc, identity_name, created_at
+        ) VALUES (
+            #{itemId}, #{samplerCode}, #{samplePurpose}, #{stopBindSampleCode}, #{samplingType},
+            #{histologicOrigin}, #{timeSampling}, #{sampleReceiveTime}, #{confirmed}, #{sampleTypeName},
+            #{identityCode}, #{identityDesc}, #{identityName}, #{createdAt}
+        )
+    </insert>
+
+    <insert id="insertBatchSampleInfos" parameterType="java.util.List">
+        INSERT INTO sample_info (
+            item_id, sampler_code, sample_purpose, stop_bind_sample_code, sampling_type,
+            histologic_origin, time_sampling, sample_receive_time, confirmed, sample_type_name,
+            identity_code, identity_desc, identity_name, created_at
+        ) VALUES
+        <foreach collection="sampleInfos" item="sample" separator=",">
+            (#{sample.itemId}, #{sample.samplerCode}, #{sample.samplePurpose}, #{sample.stopBindSampleCode}, 
+            #{sample.samplingType}, #{sample.histologicOrigin}, #{sample.timeSampling}, 
+            #{sample.sampleReceiveTime}, #{sample.confirmed}, #{sample.sampleTypeName}, #{sample.identityCode}, 
+            #{sample.identityDesc}, #{sample.identityName}, #{sample.createdAt})
+        </foreach>
+    </insert>
+
+    <delete id="deleteByItemId" parameterType="java.lang.Long">
+        DELETE FROM sample_info WHERE item_id = #{itemId}
+    </delete>
+
+    <delete id="deleteByServiceBillId" parameterType="java.lang.Long">
+        DELETE si FROM sample_info si
+        INNER JOIN service_item sit ON si.item_id = sit.item_id
+        WHERE sit.service_bill_id = #{serviceBillId}
+    </delete>
+
+    <update id="updateConfirmedStatus" parameterType="java.util.Map">
+        UPDATE sample_info
+        SET confirmed = #{confirmed}
+        WHERE sampler_code = #{samplerCode}
+    </update>
+
+    <update id="confirmSampleReceived" parameterType="java.util.Map">
+        UPDATE sample_info
+        SET confirmed = #{confirmed},
+            sample_receive_time = NOW()
+        WHERE sampler_code = #{samplerCode}
+    </update>
+
+    <select id="getConfirmedStatus" parameterType="java.lang.String" resultType="java.lang.Integer">
+        SELECT confirmed
+        FROM sample_info
+        WHERE sampler_code = #{samplerCode}
+    </select>
+
+    <select id="selectConfirmedStatusByCodes" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM sample_info
+        WHERE sampler_code IN
+        <foreach collection="sampleCodes" item="sampleCode" open="(" separator="," close=")">
+            #{sampleCode}
+        </foreach>
+    </select>
+
+    <!-- 根据服务单ID查询所有样本 -->
+    <select id="selectSamplesByServiceBillId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+            sample_id, si.item_id, sampler_code, sample_purpose, stop_bind_sample_code, si.submission_count,
+            sampling_type, histologic_origin, time_sampling, sample_receive_time, confirmed,
+            sample_type_name, identity_code, identity_desc, identity_name, si.created_at, si.report_time
+        FROM sample_info si
+        INNER JOIN service_item sit ON si.item_id = sit.item_id
+        WHERE sit.service_bill_id = #{serviceBillId}
+    </select>
+
+    <!-- 根据服务单ID查询仅实验类型的样本（samplePurpose=true） -->
+    <select id="selectExperimentSamplesByServiceBillId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+            si.sample_id, si.item_id, si.sampler_code, si.sample_purpose, si.stop_bind_sample_code, si.submission_count,
+            si.sampling_type, si.histologic_origin, si.time_sampling, si.sample_receive_time, si.confirmed,
+            si.sample_type_name, si.identity_code, si.identity_desc, si.identity_name, si.created_at, si.report_time
+        FROM sample_info si
+        INNER JOIN service_item sit ON si.item_id = sit.item_id
+        WHERE sit.service_bill_id = #{serviceBillId}
+        AND si.sample_purpose = 1
+    </select>
+
+
+
+    <update id="incrementSubmissionCount" parameterType="java.lang.String">
+        UPDATE sample_info
+        SET submission_count = COALESCE(submission_count, 0) + 1,
+            report_time = NOW()
+        WHERE sampler_code = #{samplerCode}
+    </update>
+
+</mapper>

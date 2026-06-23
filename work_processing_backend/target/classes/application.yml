@@ -1,0 +1,172 @@
+server:
+  port: 13002
+spring:
+  application:
+    name: work-processing-back
+  
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 100MB
+      max-request-size: 100MB
+      file-size-threshold: 2KB
+
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://103.207.68.112:3308/work_processing?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: fumate
+    type: org.apache.tomcat.jdbc.pool.DataSource
+    # Tomcat JDBC 连接池配置（安全的资源限制）
+    tomcat:
+      max-active: 20                   # 最大连接数限制，避免资源耗尽
+      max-idle: 10                     # 最大空闲连接数
+      min-idle: 2                      # 最小空闲连接数，保持连接池活跃
+      initial-size: 2                  # 初始连接数
+      max-wait: 300000                 # 获取连接最大等待时间30秒
+      test-on-borrow: true             # 获取连接时验证
+      test-on-return: false            # 返回连接时不验证（提高性能）
+      test-while-idle: true            # 空闲时验证连接
+      validation-query: SELECT 1
+      validation-query-timeout: 5      # 验证查询超时时间
+      remove-abandoned: true           # 回收疑似泄漏的连接
+      remove-abandoned-timeout: 300    # 泄漏连接超时时间5分钟
+      log-abandoned: true              # 记录回收的连接
+      time-between-eviction-runs-millis: 60000  # 清理间隔
+      min-evictable-idle-time-millis: 300000    # 连接最短空闲时间
+
+  # RabbitMQ配置
+  rabbitmq:
+    host: 103.207.68.112
+    port: 5672
+    username: admin
+    password: fumate
+    virtual-host: /
+    listener:
+      simple:
+        acknowledge-mode: manual
+        concurrency: ${RABBIT_MIN_CONCURRENCY:3}          # 默认消费者数量，可通过环境覆盖
+        max-concurrency: ${RABBIT_MAX_CONCURRENCY:10}     # 最大并发消费者数限制
+        prefetch: ${RABBIT_PREFETCH:1}
+        retry:
+          enabled: true
+          max-attempts: 3
+    publisher-confirm-type: correlated
+    publisher-returns: true
+
+  # Redis配置
+  data:
+    redis:
+      host: 103.207.68.112
+      port: 6380
+      password: fumate
+      database: 0
+      timeout: 10000ms
+      # Lettuce 连接池优化配置
+      lettuce:
+        pool:
+          max-active: 20              # 最大连接数限制
+          max-idle: 10                # 最大空闲连接数
+          min-idle: 2                 # 最小空闲连接数
+          max-wait: 30000ms           # 最大等待时间30秒
+        shutdown-timeout: 5000ms      # 关闭连接超时时间
+      # 连接超时时间
+      connect-timeout: 5000ms
+      # 读取超时时间  
+      socket-timeout: 3000ms
+
+# MyBatis配置
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.fmtsw.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# 业务配置
+business:
+  # 先声接口配置
+  yoai:
+    base-url: http://openapi.yoaimedicine.com/
+    business: fmt
+    app-id: 3hotk8xlrfljwk559ej73i4f5u94k30r
+    app-secret: GLEXOV1OZ9GI9AYA
+    app-type: 3
+    area-num: 440000
+    ext-yoai-ut: IfYmyXHbRxXM9MN6g1w5S2Qv8LQ4BLpKWBarMHyYLsOFQCmkXs8
+    key: 30be782bd32b55085e5a23736f54b71f
+    version: 6.7.0
+    channel: official
+    client: android
+
+  # LIMS接口配置
+  lims:
+    api:
+      base-url: http://indigolabs.simceredx.com/
+      private-key: 8f58e0829eab9f01ec1f85e1ebbfc0f4
+  # RustFS S3存储配置
+  rustfs:
+    s3:
+      endpoint: https://rustfs.fmtcloud.cn
+      region: us-east-1
+      access-key: CMzc2o5QrjNyFbHlTSVG
+      secret-key: HSVM0RwZtFYEUTfd86KrcgXbJPmGvi15xA2BjueO
+      bucket-name: fmt-xiansheng
+      force-path-style: true
+
+  # RabbitMQ队列名称
+  rabbitmq:
+    queue:
+      order-notification: q.order.notification
+
+# 监控和健康检查配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env,configprops,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+    metrics:
+      enabled: true
+    binders:
+      processor:
+        enabled: false
+  health:
+    db:
+      enabled: true
+    redis:
+      enabled: true
+    rabbit:
+      enabled: true
+    diskspace:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  jmx:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  level:
+    com.fmtsw.mapper: DEBUG
+    org.springframework.amqp: INFO
+    com.zaxxer.hikari: DEBUG  # 数据库连接池日志
+    org.springframework.data.redis: DEBUG  # Redis日志
+
+security:
+  jwt:
+    issuer: work-processing-platform
+    secret: ${JWT_SECRET:ea43bae91a18a025bc90c6456bd7e1d2c562b6043c3fee2b416e284ea3e6d6c8}
+    access-token-expire-seconds: 7200    # 2 小时
+    refresh-token-expire-seconds: 604800 # 7 天
+  password:
+    bcrypt-strength: 12
