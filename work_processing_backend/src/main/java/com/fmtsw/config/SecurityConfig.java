@@ -42,7 +42,10 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/ws/**",
                                 "/error",
-                                "/api/order/notify"
+                                "/api/order/notify",
+                                "/swagger-ui/**",      // 放行 Swagger UI 的所有静态资源 (HTML, JS, CSS 等)
+                                "/v3/api-docs/**"      // 放行 OpenAPI 的核心 JSON 数据接口 (极其重要)
+
                         ).permitAll()
                         // 允许所有 OPTIONS 请求以支持 CORS 预检
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

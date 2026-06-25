@@ -67,6 +67,7 @@
 	<!-- 关闭控制台输出：不声明 CONSOLE appender 即可 -->
 	<!-- 设置全局日志级别 -->
 	<root level="INFO">
+		<appender-ref ref="CONSOLE"/>
 		<appender-ref ref="ASYNC_APP"/>
 		<appender-ref ref="ASYNC_ERROR"/>
 	</root>

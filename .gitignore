@@ -1,0 +1,16 @@
+方案设计
+.DS_Store
+.idea
+.dockerdata
+
+# database backup
+db/*.sql
+
+# backend
+work_processing_backend/.idea/
+work_processing_backend/logs/
+work_processing_backend/*.log
+work_processing_backend/application-local.yml
+
+
+

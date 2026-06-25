@@ -1,11 +1,12 @@
 package com.fmtsw.util;
 
 
-import cn.hutool.crypto.digest.DigestUtil;
+import org.springframework.util.DigestUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.Map.Entry;
 
@@ -90,7 +91,8 @@ public class SignUtils {
      * @return MD5哈希值
      */
     public static String md5(String input) {
-        return DigestUtil.md5Hex(input);
+        // 把字符串转成 byte 数组，指定编码，防止中文字符在不同操作系统乱码
+        return DigestUtils.md5DigestAsHex(input.getBytes(StandardCharsets.UTF_8));
     }
 
 }

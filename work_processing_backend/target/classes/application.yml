@@ -1,9 +1,12 @@
 server:
-  port: 13002
+  port: 13001
+
 spring:
+  profiles:
+    active: local
   application:
     name: work-processing-back
-  
+
   # 文件上传配置
   servlet:
     multipart:
@@ -15,66 +18,56 @@ spring:
   # 数据库配置
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://103.207.68.112:3308/work_processing?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    # 保持你目前的 3308 端口
+    url: jdbc:mysql://localhost:3308/work_processing?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
     password: fumate
     type: org.apache.tomcat.jdbc.pool.DataSource
-    # Tomcat JDBC 连接池配置（安全的资源限制）
-    tomcat:
-      max-active: 20                   # 最大连接数限制，避免资源耗尽
-      max-idle: 10                     # 最大空闲连接数
-      min-idle: 2                      # 最小空闲连接数，保持连接池活跃
-      initial-size: 2                  # 初始连接数
-      max-wait: 300000                 # 获取连接最大等待时间30秒
-      test-on-borrow: true             # 获取连接时验证
-      test-on-return: false            # 返回连接时不验证（提高性能）
-      test-while-idle: true            # 空闲时验证连接
-      validation-query: SELECT 1
-      validation-query-timeout: 5      # 验证查询超时时间
-      remove-abandoned: true           # 回收疑似泄漏的连接
-      remove-abandoned-timeout: 300    # 泄漏连接超时时间5分钟
-      log-abandoned: true              # 记录回收的连接
-      time-between-eviction-runs-millis: 60000  # 清理间隔
-      min-evictable-idle-time-millis: 300000    # 连接最短空闲时间
+    # 2. Hikari 配置
+    hikari:
+      minimum-idle: 5                      # 最小空闲连接数
+      maximum-pool-size: 20                # 允许的最大连接数限制
+      connection-timeout: 30000            # 获取连接的最大等待时间（30秒）
+      max-lifetime: 1800000                # 一个连接在池中的最大寿命（30分钟，防MySQL断开连接死锁）
+      idle-timeout: 600000                 # 连接允许空闲的最大时间（10分钟）
 
   # RabbitMQ配置
   rabbitmq:
-    host: 103.207.68.112
+    host: localhost
     port: 5672
-    username: admin
+    username: fumate
     password: fumate
     virtual-host: /
     listener:
       simple:
-        acknowledge-mode: manual
-        concurrency: ${RABBIT_MIN_CONCURRENCY:3}          # 默认消费者数量，可通过环境覆盖
-        max-concurrency: ${RABBIT_MAX_CONCURRENCY:10}     # 最大并发消费者数限制
+        acknowledge-mode: auto
+        concurrency: ${RABBIT_MIN_CONCURRENCY:3}
+        max-concurrency: ${RABBIT_MAX_CONCURRENCY:10}
         prefetch: ${RABBIT_PREFETCH:1}
         retry:
           enabled: true
           max-attempts: 3
+
     publisher-confirm-type: correlated
     publisher-returns: true
 
   # Redis配置
   data:
     redis:
-      host: 103.207.68.112
-      port: 6380
+      host: localhost
+      # 保持你目前的 6381 端口
+      port: 6381
       password: fumate
       database: 0
       timeout: 10000ms
-      # Lettuce 连接池优化配置
       lettuce:
         pool:
-          max-active: 20              # 最大连接数限制
-          max-idle: 10                # 最大空闲连接数
-          min-idle: 2                 # 最小空闲连接数
-          max-wait: 30000ms           # 最大等待时间30秒
-        shutdown-timeout: 5000ms      # 关闭连接超时时间
-      # 连接超时时间
+          max-active: 20
+          max-idle: 10
+          min-idle: 2
+          max-wait: 30000ms
+        shutdown-timeout: 5000ms
       connect-timeout: 5000ms
-      # 读取超时时间  
       socket-timeout: 3000ms
 
 # MyBatis配置
@@ -85,38 +78,29 @@ mybatis:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
 
-# 业务配置
+# ===================================================================
+# 业务配置（核心重构部分）
+# ===================================================================
 business:
-  # 先声接口配置
-  yoai:
-    base-url: http://openapi.yoaimedicine.com/
-    business: fmt
-    app-id: 3hotk8xlrfljwk559ej73i4f5u94k30r
-    app-secret: GLEXOV1OZ9GI9AYA
-    app-type: 3
-    area-num: 440000
-    ext-yoai-ut: IfYmyXHbRxXM9MN6g1w5S2Qv8LQ4BLpKWBarMHyYLsOFQCmkXs8
-    key: 30be782bd32b55085e5a23736f54b71f
-    version: 6.7.0
-    channel: official
-    client: android
+  # 1. 阿里云 OSS 存储配置（完全替代原 RustFS）
+  # 推荐使用 ${变量名:默认值} 的安全写法，方便后续通过 Docker 环境变量直接注入敏感 Key
+  aliyun-oss:
+    endpoint: oss-cn-hangzhou.aliyuncs.com  # 示例：华东1杭州，根据实际购买的地域修改
+    access-key-id: ${OSS_ACCESS_KEY_ID:your_aliyun_access_key_id}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:your_aliyun_access_key_secret}
+    bucket-name: fmt-work-platform          # 阿里云上的 Bucket 名称
+    # 选填项：如果以后前端需要直传或者需要内网加速，可以在这里扩展 url-prefix
 
-  # LIMS接口配置
-  lims:
-    api:
-      base-url: http://indigolabs.simceredx.com/
-      private-key: 8f58e0829eab9f01ec1f85e1ebbfc0f4
-  # RustFS S3存储配置
-  rustfs:
-    s3:
-      endpoint: https://rustfs.fmtcloud.cn
-      region: us-east-1
-      access-key: CMzc2o5QrjNyFbHlTSVG
-      secret-key: HSVM0RwZtFYEUTfd86KrcgXbJPmGvi15xA2BjueO
-      bucket-name: fmt-xiansheng
-      force-path-style: true
+  # 2. 待定第三方业务接口（完全剔除原先声 yoai 和 LIMS 接口）
+  # 抽象出一套标准的通用对接结构，等未来拿到第三方文档后，直接填入即可，代码层可面向接口开发
+  external-api:
+    base-url: ${EXTERNAL_API_BASE_URL:http://api-placeholder.com}
+    app-key: ${EXTERNAL_API_APP_KEY:waiting_for_key}
+    app-secret: ${EXTERNAL_API_APP_SECRET:waiting_for_secret}
+    # 预留可能需要的安全凭证或渠道标识
+    tenant-id: ${EXTERNAL_API_TENANT_ID:default}
 
-  # RabbitMQ队列名称
+  # 3. RabbitMQ 队列名称保持不变
   rabbitmq:
     queue:
       order-notification: q.order.notification
@@ -159,9 +143,11 @@ logging:
   level:
     com.fmtsw.mapper: DEBUG
     org.springframework.amqp: INFO
-    com.zaxxer.hikari: DEBUG  # 数据库连接池日志
-    org.springframework.data.redis: DEBUG  # Redis日志
+    # 🛠️ 修正：你上面强制指定了使用 tomcat 连接池，所以应该监听 org.apache.tomcat.jdbc 的日志，而不是 hikari
+    org.apache.tomcat.jdbc: DEBUG
+    org.springframework.data.redis: DEBUG
 
+# 自定义安全配置
 security:
   jwt:
     issuer: work-processing-platform

@@ -1,6 +1,8 @@
 package com.fmtsw.config;
 
 import lombok.Data;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,8 +24,8 @@ public class RustfsS3Config {
     /**
      * RustFS服务端点
      */
-    private String endpoint;
-
+//    private String endpoint;
+    private String endpoint = "http://127.0.0.1:9000";
     /**
      * 区域（RustFS不验证区域，可以固定值）
      */
@@ -32,17 +34,20 @@ public class RustfsS3Config {
     /**
      * 访问密钥
      */
-    private String accessKey;
+//    private String accessKey;
+    private String accessKey = "1";
 
     /**
      * 秘密密钥
      */
-    private String secretKey;
+//    private String secretKey;
+    private String secretKey = "1";
 
     /**
      * 默认存储桶名称
      */
-    private String bucketName;
+//    private String bucketName;
+    private String bucketName = "1";
 
     /**
      * 是否强制使用路径样式（RustFS需要启用）
