@@ -132,4 +132,52 @@
         LIMIT #{size} OFFSET #{offset}
     </select>
 
+    <!-- 第三方标准查询条件：统计订单数量 -->
+    <select id="countServiceBillsByCriteria" resultType="long">
+        SELECT /*+ USE_INDEX(service_bill, PRIMARY, idx_hospital_id, idx_status, idx_patient_name_created) */ COUNT(1) FROM service_bill
+        <where>
+            <include refid="External_Query_Condition"/>
+        </where>
+    </select>
+
+    <!-- 第三方标准查询条件：分页查询订单列表 -->
+    <select id="selectServiceBillsPageByCriteria" resultMap="BaseResultMap">
+        SELECT /*+ USE_INDEX(service_bill, PRIMARY, idx_hospital_id, idx_status, idx_patient_name_created) */
+        <include refid="Base_Column_List"/>
+        FROM service_bill
+        <where>
+            <include refid="External_Query_Condition"/>
+        </where>
+        ORDER BY created_at DESC
+        LIMIT #{criteria.size} OFFSET #{criteria.offset}
+    </select>
+
+    <!-- 第三方标准查询条件片段 -->
+    <sql id="External_Query_Condition">
+        <if test="criteria.serviceBillId != null">
+            AND service_bill_id = #{criteria.serviceBillId}
+        </if>
+        <if test="criteria.hospitalId != null and criteria.hospitalId != ''">
+            AND hospital_id = #{criteria.hospitalId}
+        </if>
+        <if test="criteria.patientName != null and criteria.patientName != ''">
+            AND patient_name LIKE CONCAT(#{criteria.patientName}, '%')
+        </if>
+        <if test="criteria.status != null">
+            AND status = #{criteria.status}
+        </if>
+        <if test="criteria.startTime != null">
+            AND created_at &gt;= #{criteria.startTime}
+        </if>
+        <if test="criteria.endTime != null">
+            AND created_at &lt;= #{criteria.endTime}
+        </if>
+        <if test="criteria.serviceBillIdsByHospitalOrderId != null and criteria.serviceBillIdsByHospitalOrderId.size() > 0">
+            AND service_bill_id IN
+            <foreach collection="criteria.serviceBillIdsByHospitalOrderId" item="id" open="(" close=")" separator=",">
+                #{id}
+            </foreach>
+        </if>
+    </sql>
+
 </mapper>

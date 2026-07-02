@@ -1,5 +1,8 @@
 package com.fmtsw.service;
 
+import com.fmtsw.dto.ExternalOrderQueryRequest;
+import com.fmtsw.dto.HospitalOrderPushRequest;
+import com.fmtsw.dto.HospitalOrderPushResponse;
 import com.fmtsw.dto.OrderInfoDto;
 import com.fmtsw.dto.PageResult;
 
@@ -50,4 +53,24 @@ public interface OrderInfoService {
      * 当进行批量操作或不确定影响范围时调用此方法
      */
     void evictAllOrderCachesAfterBatchUpdate();
+
+    /**
+     * 第三方标准接口：根据查询请求分页查询订单信息
+     *
+     * @param request 第三方订单查询请求
+     * @return 分页结果
+     */
+    PageResult<OrderInfoDto> queryOrdersByExternalRequest(ExternalOrderQueryRequest request);
+
+    /**
+     * 第三方下单推送：接收医院LIS系统推送的订单信息并落库
+     * <p>
+     * 流程第一步：医院有新病人后，LIS系统主动推送病人的姓名、条码号（barCode）、标本等信息。
+     * 本方法负责校验、建单（ServiceBill + HospitalOrderThirdparty + ServiceItem + SampleInfo）。
+     * </p>
+     *
+     * @param request 医院下单推送请求
+     * @return 响应（code=200表示成功）
+     */
+    HospitalOrderPushResponse receiveHospitalOrderPush(HospitalOrderPushRequest request);
 }

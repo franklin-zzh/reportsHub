@@ -7,7 +7,7 @@ import com.fmtsw.entity.ServiceBill;
 import com.fmtsw.mapper.SampleInfoMapper;
 import com.fmtsw.mapper.ServiceBillMapper;
 import com.fmtsw.service.ExperimentResultService;
-import com.fmtsw.service.RustfsFileService;
+import com.fmtsw.service.AliyunOssFileService;
 import com.fmtsw.service.UnifiedCacheService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -50,7 +50,7 @@ public class ExperimentResultController {
     private UnifiedCacheService unifiedCacheService;
 
     @Autowired
-    private RustfsFileService rustfsFileService;
+    private AliyunOssFileService fileStorageService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -349,23 +349,34 @@ public class ExperimentResultController {
 
                 try {
                     // 生成文件名和对象键
-                    String timestampFilename = rustfsFileService.generateTimestampFilename(file.getOriginalFilename());
-                    String objectKey = rustfsFileService.generateObjectKey("reports", timestampFilename);
-                    
-                    // 上传文件
-                    boolean uploadSuccess = rustfsFileService.uploadFile(file.getInputStream(), objectKey, file.getSize());
-                    if (uploadSuccess) {
-                        String fileUrl = rustfsFileService.generateFileUrl(objectKey);
-                        uploadedFileUrls.put(sampleCode, fileUrl);
-                        log.info("文件上传成功: 样本={}, 文件={}, URL={}", sampleCode, file.getOriginalFilename(), fileUrl);
-                    } else {
-                        throw new RuntimeException("文件上传失败");
-                    }
+                    String timestampFilename = fileStorageService.generateTimestampFilename(file.getOriginalFilename());
+                    String objectKey = fileStorageService.generateObjectKey("reports", timestampFilename);
+
+                    // 上传文件（失败时直接抛出异常）
+                    fileStorageService.uploadFile(file.getInputStream(), objectKey, file.getSize());
+                    String fileUrl = fileStorageService.generateFileUrl(objectKey);
+                    uploadedFileUrls.put(sampleCode, fileUrl);
+                    log.info("文件上传成功: 样本={}, 文件={}, URL={}", sampleCode, file.getOriginalFilename(), fileUrl);
                 } catch (Exception e) {
                     log.error("样本 {} 的文件上传失败: {}", sampleCode, e.getMessage(), e);
                     // 清理已上传的文件
                     cleanupUploadedFiles(uploadedFileUrls);
-                    return createErrorResponse(500, "文件上传失败: " + e.getMessage());
+
+                    // 根据异常类型给出更具体的提示
+                    String errorMsg = e.getMessage();
+                    String tip;
+                    if (errorMsg != null && errorMsg.contains("Access Denied")) {
+                        tip = "阿里云OSS鉴权失败，请检查 accessKeyId/accessKeySecret 配置";
+                    } else if (errorMsg != null && errorMsg.contains("NoSuchBucket")) {
+                        tip = "阿里云OSS存储桶不存在，请检查 bucket-name 配置";
+                    } else if (errorMsg != null && (errorMsg.contains("timeout") || errorMsg.contains("Timeout"))) {
+                        tip = "文件上传超时，请检查网络连接或文件大小";
+                    } else if (file != null && file.getSize() > 50 * 1024 * 1024) {
+                        tip = "文件过大（超过50MB），请压缩后重新上传";
+                    } else {
+                        tip = "请检查阿里云OSS配置（endpoint/bucket-name）及网络连接";
+                    }
+                    return createErrorResponse(500, "文件上传失败: " + e.getMessage() + "。" + tip);
                 }
             }
 
@@ -510,9 +521,9 @@ public class ExperimentResultController {
                 String fileUrl = entry.getValue();
                 
                 // 从URL中提取对象键
-                String objectKey = rustfsFileService.extractObjectKeyFromUrl(fileUrl);
+                String objectKey = fileStorageService.extractObjectKeyFromUrl(fileUrl);
                 if (objectKey != null) {
-                    boolean deleted = rustfsFileService.deleteFile(objectKey);
+                    boolean deleted = fileStorageService.deleteFile(objectKey);
                     if (deleted) {
                         log.info("文件删除成功: 样本={}, URL={}", sampleCode, fileUrl);
                     } else {

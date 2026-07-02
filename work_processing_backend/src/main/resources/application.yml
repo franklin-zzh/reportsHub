@@ -85,20 +85,31 @@ business:
   # 1. 阿里云 OSS 存储配置（完全替代原 RustFS）
   # 推荐使用 ${变量名:默认值} 的安全写法，方便后续通过 Docker 环境变量直接注入敏感 Key
   aliyun-oss:
-    endpoint: oss-cn-hangzhou.aliyuncs.com  # 示例：华东1杭州，根据实际购买的地域修改
+    endpoint: oss-cn-beijing.aliyuncs.com    # 华北2（北京）
     access-key-id: ${OSS_ACCESS_KEY_ID:your_aliyun_access_key_id}
     access-key-secret: ${OSS_ACCESS_KEY_SECRET:your_aliyun_access_key_secret}
-    bucket-name: fmt-work-platform          # 阿里云上的 Bucket 名称
+    bucket-name: fmt-report-pdf              # 报告PDF专用 Bucket
     # 选填项：如果以后前端需要直传或者需要内网加速，可以在这里扩展 url-prefix
 
   # 2. 待定第三方业务接口（完全剔除原先声 yoai 和 LIMS 接口）
   # 抽象出一套标准的通用对接结构，等未来拿到第三方文档后，直接填入即可，代码层可面向接口开发
   external-api:
+    # 2.1 本系统调用外部第三方时使用的客户端配置（保留）
     base-url: ${EXTERNAL_API_BASE_URL:http://api-placeholder.com}
     app-key: ${EXTERNAL_API_APP_KEY:waiting_for_key}
     app-secret: ${EXTERNAL_API_APP_SECRET:waiting_for_secret}
     # 预留可能需要的安全凭证或渠道标识
     tenant-id: ${EXTERNAL_API_TENANT_ID:default}
+
+    # 2.2 外部第三方/其他医院调用本系统标准接口时的服务端鉴权配置
+    server:
+      enabled: true   # 鉴权已打开，Postman 测试需加 Header
+      clients:
+        default:
+          app-key: ${EXTERNAL_API_APP_KEY:waiting_for_key}
+          app-secret: ${EXTERNAL_API_APP_SECRET:waiting_for_secret}
+          # 允许查询的医院ID，逗号分隔；"*" 表示不限制
+          allowed-hospital-ids: "*"
 
   # 3. RabbitMQ 队列名称保持不变
   rabbitmq:

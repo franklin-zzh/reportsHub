@@ -5,11 +5,13 @@ import java.io.InputStream;
 
 
 /**
- * RustFS文件存储服务
- * 提供文件上传功能
+ * 文件存储服务接口
+ * <p>
+ * 定义文件上传、删除、URL生成等操作，当前由 {@link com.fmtsw.service.impl.AliyunOssFileServiceImpl} 实现。
+ * </p>
  */
 
-public interface RustfsFileService {
+public interface AliyunOssFileService {
 
     void initializeBucket();
     void createBucketIfNotExists(String bucketName);

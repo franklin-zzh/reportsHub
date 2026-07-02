@@ -54,8 +54,12 @@ public class JwtHandshakeInterceptor implements HandshakeInterceptor {
                 
                 return true;
             }
+        } catch (io.jsonwebtoken.JwtException ex) {
+            // 假设你用的是 jjwt 库，精准捕获 JWT 相关的业务异常
+            log.warn("[WebSocket] JWT 校验失效: {}", ex.getMessage());
         } catch (Exception ex) {
-            log.warn("WebSocket JWT校验失败: {}", ex.getMessage());
+            // 捕获突发的系统异常，保留堆栈以便排查
+            log.error("[WebSocket] 握手期间发生未知系统异常", ex);
         }
         return false;
     }

@@ -82,4 +82,18 @@
         DELETE FROM hospital_order_thirdparty WHERE service_bill_id = #{serviceBillId}
     </delete>
 
+    <select id="selectByHospitalOrderId" parameterType="java.lang.String" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM hospital_order_thirdparty
+        WHERE hospital_order_id = #{hospitalOrderId}
+        LIMIT 1
+    </select>
+
+    <select id="selectServiceBillIdsByHospitalOrderId" parameterType="java.lang.String" resultType="java.lang.Long">
+        SELECT /*+ USE_INDEX(hospital_order_thirdparty, idx_hospital_order_id) */ service_bill_id
+        FROM hospital_order_thirdparty
+        WHERE hospital_order_id = #{hospitalOrderId}
+    </select>
+
 </mapper>

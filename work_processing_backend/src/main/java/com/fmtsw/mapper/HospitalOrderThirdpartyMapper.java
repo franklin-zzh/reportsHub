@@ -36,4 +36,14 @@ public interface HospitalOrderThirdpartyMapper {
      * 删除院内信息
      */
     int deleteByServiceBillId(@Param("serviceBillId") Long serviceBillId);
+
+    /**
+     * 根据医院侧订单号查询院内信息
+     */
+    HospitalOrderThirdparty selectByHospitalOrderId(@Param("hospitalOrderId") String hospitalOrderId);
+
+    /**
+     * 根据医院侧订单号查询关联的服务单ID列表
+     */
+    List<Long> selectServiceBillIdsByHospitalOrderId(@Param("hospitalOrderId") String hospitalOrderId);
 }

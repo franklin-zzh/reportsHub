@@ -43,6 +43,7 @@ public class SecurityConfig {
                                 "/ws/**",
                                 "/error",
                                 "/api/order/notify",
+                                "/api/external/**",    // 放行第三方标准接口，由接口自身做 AppKey 鉴权
                                 "/swagger-ui/**",      // 放行 Swagger UI 的所有静态资源 (HTML, JS, CSS 等)
                                 "/v3/api-docs/**"      // 放行 OpenAPI 的核心 JSON 数据接口 (极其重要)
 

@@ -1,32 +1,33 @@
 package com.fmtsw.service.impl;
 
-import com.fmtsw.config.RustfsS3Config;
-import com.fmtsw.service.RustfsFileService;
+import com.aliyun.oss.OSS;
+import com.aliyun.oss.model.ObjectMetadata;
+import com.fmtsw.config.AliyunOssConfig;
+import com.fmtsw.service.AliyunOssFileService;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
-import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
-import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
-import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+/**
+ * 阿里云 OSS 文件存储服务实现
+ * <p>
+ * 完全替代原 RustfsFileServiceImpl，通过阿里云 OSS SDK 进行文件上传、删除等操作。
+ * </p>
+ */
 @Service
 @Slf4j
-public class RustfsFileServiceImpl implements RustfsFileService {
-    @Autowired
-    private S3Client s3Client;
+public class AliyunOssFileServiceImpl implements AliyunOssFileService {
 
     @Autowired
-    private RustfsS3Config rustfsConfig;
+    private OSS ossClient;
+
+    @Autowired
+    private AliyunOssConfig aliyunOssConfig;
 
     /**
      * 初始化存储桶
@@ -35,9 +36,9 @@ public class RustfsFileServiceImpl implements RustfsFileService {
     @Override
     public void initializeBucket() {
         try {
-            createBucketIfNotExists(rustfsConfig.getBucketName());
+            createBucketIfNotExists(aliyunOssConfig.getBucketName());
         } catch (Exception e) {
-            log.error("初始化RustFS存储桶失败", e);
+            log.error("初始化阿里云OSS存储桶失败", e);
         }
     }
 
@@ -49,54 +50,33 @@ public class RustfsFileServiceImpl implements RustfsFileService {
     @Override
     public void createBucketIfNotExists(String bucketName) {
         try {
-            // 首先检查桶是否已存在，避免不必要的创建操作
-            s3Client.headBucket(HeadBucketRequest.builder().bucket(bucketName).build());
-            log.info("存储桶已存在，跳过创建: {}", bucketName);
-            return;
-        } catch (Exception e) {
-            // 桶不存在或无法访问，继续尝试创建
-            log.debug("检查存储桶存在性时出现异常，将尝试创建: {}", bucketName);
-        }
-        
-        try {
-            s3Client.createBucket(CreateBucketRequest.builder()
-                    .bucket(bucketName)
-                    .build());
+            if (ossClient.doesBucketExist(bucketName)) {
+                log.info("存储桶已存在，跳过创建: {}", bucketName);
+                return;
+            }
+            ossClient.createBucket(bucketName);
             log.info("存储桶创建成功: {}", bucketName);
-        } catch (BucketAlreadyExistsException | BucketAlreadyOwnedByYouException e) {
-            log.info("存储桶已存在: {}", bucketName);
         } catch (Exception e) {
             log.error("创建存储桶失败: {}", bucketName, e);
-            throw new RuntimeException("创建存储桶失败", e);
+            throw new RuntimeException("创建存储桶失败: " + bucketName, e);
         }
     }
-
 
     /**
      * 上传文件（从输入流）
      *
-     * @param inputStream 输入流
-     * @param objectKey   对象键
+     * @param inputStream   输入流
+     * @param objectKey     对象键
      * @param contentLength 内容长度
      * @return 上传成功返回true
      */
     @Override
     public boolean uploadFile(InputStream inputStream, String objectKey, long contentLength) {
-        try {
-            s3Client.putObject(
-                    PutObjectRequest.builder()
-                            .bucket(rustfsConfig.getBucketName())
-                            .key(objectKey)
-                            .contentLength(contentLength)
-                            .build(),
-                    RequestBody.fromInputStream(inputStream, contentLength)
-            );
-            log.info("文件上传成功: {}", objectKey);
-            return true;
-        } catch (Exception e) {
-            log.error("文件上传失败: {}", objectKey, e);
-            return false;
-        }
+        ObjectMetadata metadata = new ObjectMetadata();
+        metadata.setContentLength(contentLength);
+        ossClient.putObject(aliyunOssConfig.getBucketName(), objectKey, inputStream, metadata);
+        log.info("文件上传成功: {}", objectKey);
+        return true;
     }
 
     /**
@@ -108,10 +88,7 @@ public class RustfsFileServiceImpl implements RustfsFileService {
     @Override
     public boolean deleteFile(String objectKey) {
         try {
-            s3Client.deleteObject(DeleteObjectRequest.builder()
-                    .bucket(rustfsConfig.getBucketName())
-                    .key(objectKey)
-                    .build());
+            ossClient.deleteObject(aliyunOssConfig.getBucketName(), objectKey);
             log.info("文件删除成功: {}", objectKey);
             return true;
         } catch (Exception e) {
@@ -154,23 +131,20 @@ public class RustfsFileServiceImpl implements RustfsFileService {
 
     /**
      * 生成文件访问URL
+     * <p>
+     * 阿里云 OSS URL 格式: https://{bucketName}.{endpoint}/{objectKey}
+     * </p>
      *
      * @param objectKey 对象键
      * @return 完整的文件访问URL
      */
     @Override
     public String generateFileUrl(String objectKey) {
-        // 构建完整的文件访问URL
-        // 格式: http://endpoint/bucketName/objectKey
-        String endpoint = rustfsConfig.getEndpoint();
-        String bucketName = rustfsConfig.getBucketName();
-        
-        // 确保endpoint不以/结尾
-        if (endpoint.endsWith("/")) {
-            endpoint = endpoint.substring(0, endpoint.length() - 1);
-        }
-        
-        return String.format("%s/%s/%s", endpoint, bucketName, objectKey);
+        String endpoint = aliyunOssConfig.getEndpoint();
+        String bucketName = aliyunOssConfig.getBucketName();
+
+        // OSS 标准 URL: https://{bucket}.{endpoint}/{key}
+        return String.format("https://%s.%s/%s", bucketName, endpoint, objectKey);
     }
 
     /**
@@ -182,19 +156,15 @@ public class RustfsFileServiceImpl implements RustfsFileService {
     @Override
     public String extractObjectKeyFromUrl(String fileUrl) {
         try {
-            String endpoint = rustfsConfig.getEndpoint();
-            String bucketName = rustfsConfig.getBucketName();
-            
-            // 确保endpoint不以/结尾
-            if (endpoint.endsWith("/")) {
-                endpoint = endpoint.substring(0, endpoint.length() - 1);
-            }
-            
-            String prefix = String.format("%s/%s/", endpoint, bucketName);
+            String endpoint = aliyunOssConfig.getEndpoint();
+            String bucketName = aliyunOssConfig.getBucketName();
+
+            // OSS URL 格式: https://{bucket}.{endpoint}/{key}
+            String prefix = String.format("https://%s.%s/", bucketName, endpoint);
             if (fileUrl.startsWith(prefix)) {
                 return fileUrl.substring(prefix.length());
             }
-            
+
             log.warn("无法从URL中提取对象键: {}", fileUrl);
             return null;
         } catch (Exception e) {

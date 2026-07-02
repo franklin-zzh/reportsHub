@@ -1,7 +1,7 @@
 package com.fmtsw.controller;
 
 import com.fmtsw.dto.ApiResponse;
-import com.fmtsw.service.RustfsFileService;
+import com.fmtsw.service.AliyunOssFileService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -12,7 +12,7 @@ import java.io.IOException;
 
 /**
  * 文件存储控制器
- * 提供文件上传功能
+ * 提供文件上传功能（当前基于阿里云 OSS）
  */
 @RestController
 @RequestMapping("/api/file")
@@ -20,7 +20,7 @@ import java.io.IOException;
 public class FileStorageController {
 
     @Autowired
-    private RustfsFileService rustfsFileService;
+    private AliyunOssFileService fileStorageService;
 
     /**
      * 上传文件
@@ -42,29 +42,28 @@ public class FileStorageController {
         try {
             // 生成带时间戳的文件名
             String originalFilename = file.getOriginalFilename();
-            String timestampFilename = rustfsFileService.generateTimestampFilename(originalFilename);
-            
+            String timestampFilename = fileStorageService.generateTimestampFilename(originalFilename);
+
             // 生成对象键
-            String objectKey = rustfsFileService.generateObjectKey(category, timestampFilename);
-            
+            String objectKey = fileStorageService.generateObjectKey(category, timestampFilename);
+
             // 上传文件
-            boolean success = rustfsFileService.uploadFile(
-                    file.getInputStream(), 
-                    objectKey, 
+            fileStorageService.uploadFile(
+                    file.getInputStream(),
+                    objectKey,
                     file.getSize()
             );
-            
-            if (success) {
-                // 生成完整的文件访问URL
-                String fileUrl = rustfsFileService.generateFileUrl(objectKey);
-                return ApiResponse.success(fileUrl);
-            } else {
-                return ApiResponse.error("文件上传失败");
-            }
-            
+
+            // 生成完整的文件访问URL
+            String fileUrl = fileStorageService.generateFileUrl(objectKey);
+            return ApiResponse.success(fileUrl);
+
         } catch (IOException e) {
+            log.error("文件读取异常", e);
+            return ApiResponse.error("文件读取失败：" + e.getMessage());
+        } catch (Exception e) {
             log.error("文件上传异常", e);
-            return ApiResponse.error("文件上传异常：" + e.getMessage());
+            return ApiResponse.error("文件上传失败：" + e.getMessage());
         }
     }
 

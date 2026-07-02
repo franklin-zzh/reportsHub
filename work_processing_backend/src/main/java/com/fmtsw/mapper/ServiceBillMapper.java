@@ -1,5 +1,6 @@
 package com.fmtsw.mapper;
 
+import com.fmtsw.dto.ExternalOrderQueryCriteria;
 import com.fmtsw.entity.ServiceBill;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -67,4 +68,14 @@ public interface ServiceBillMapper {
                                             @Param("patientName") String patientName,
                                             @Param("offset") int offset, 
                                             @Param("size") int size);
+
+    /**
+     * 根据第三方标准查询条件统计订单数量
+     */
+    long countServiceBillsByCriteria(@Param("criteria") ExternalOrderQueryCriteria criteria);
+
+    /**
+     * 根据第三方标准查询条件分页查询订单列表
+     */
+    List<ServiceBill> selectServiceBillsPageByCriteria(@Param("criteria") ExternalOrderQueryCriteria criteria);
 }
