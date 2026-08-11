@@ -411,6 +411,8 @@ def run_once(cfg, dry_run=False, samplelist_override=None):
     for fi in files:
         abs_path = fi["abs_path"]
         rec = state.get(abs_path)
+        if rec and rec.get("skip") == "upload_failed":
+            continue  # 熔断：该文件上传持续失败（如 RustFS 锁残留），跳过，等恢复后清 state 重跑
         if rec and rec.get("uploaded") and rec.get("reported") \
                 and rec.get("size") == fi["size"] and rec.get("mtime") == fi["mtime"]:
             continue  # 已上传且已上报，文件未变化
@@ -448,11 +450,29 @@ def run_once(cfg, dry_run=False, samplelist_override=None):
             if not s3_cfg:
                 log.warning("未配置 s3，跳过上传：%s", fi["file_name"])
                 continue
-            upload_to_rustfs(s3_cfg, key, abs_path, method=cfg.get("upload_method", "put_object"))
+            try:
+                upload_to_rustfs(s3_cfg, key, abs_path, method=cfg.get("upload_method", "put_object"))
+            except Exception as e:
+                # 单文件失败不中断整轮；连续失败 3 次熔断跳过，避免每轮重试刷屏
+                prev = state.get(abs_path) or {}
+                fc = int(prev.get("fail_count", 0)) + 1
+                if fc >= 3:
+                    log.warning("上传连续失败 %d 次，熔断跳过（等 RustFS 恢复后清 state 重跑）：%s（%s）",
+                                fc, fi["file_name"], e)
+                    state[abs_path] = {"size": fi["size"], "mtime": fi["mtime"], "uploaded": False,
+                                       "reported": False, "matched": True,
+                                       "skip": "upload_failed", "fail_count": fc}
+                    state_dirty = True
+                else:
+                    log.warning("上传失败（下轮自动重试，第 %d 次）：%s → %s（%s）", fc, fi["file_name"], key, e)
+                    state[abs_path] = {"size": fi["size"], "mtime": fi["mtime"], "uploaded": False,
+                                       "reported": False, "matched": True, "fail_count": fc}
+                    state_dirty = True
+                continue
             log.info("已上传：%s → %s（%s，得分 %d）", fi["file_name"], key, matched_by, score)
 
         state[abs_path] = {"size": fi["size"], "mtime": fi["mtime"], "uploaded": True,
-                           "reported": False, "key": key,
+                           "reported": False, "key": key, "fail_count": 0,
                            "sample_code": row["sample_id"], "matched_by": matched_by}
         state_dirty = True
 
@@ -468,7 +488,8 @@ def run_once(cfg, dry_run=False, samplelist_override=None):
             "fileSize": fi["size"],
             "uploadedAt": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "matchedBy": matched_by,
-            "reportDate": os.path.dirname(fi["rel_path"]).replace("\\", "/"),
+            # report_date 列 VARCHAR(32)，截断防止 "Data too long" 插入失败
+            "reportDate": os.path.dirname(fi["rel_path"]).replace("\\", "/")[:32],
         })
 
     # 4. 补报：已上传但上轮上报失败的记录

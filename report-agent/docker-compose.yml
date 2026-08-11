@@ -15,8 +15,10 @@ services:
     container_name: report-agent
     restart: unless-stopped
     # ---- 内存限制 ----
-    mem_limit: 256m
-    mem_reservation: 128m
+    # samplelist 3.5 万行 + 索引构建实测约 256MB 打满，放宽到 512m；
+    # 如 samplelist 数据量继续增长可再调大（1g 内一般足够）
+    mem_limit: 512m
+    mem_reservation: 256m
     environment:
       - TZ=Asia/Shanghai
     volumes:
