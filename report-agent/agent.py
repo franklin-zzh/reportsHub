@@ -223,8 +223,13 @@ def fetch_samplelist(db_cfg):
         conn.close()
 
 
-def scan_pdf_files(root):
-    """递归扫描报告根目录下所有 PDF，返回 [{abs_path, rel_path, file_name, size, mtime}]"""
+def scan_pdf_files(root, month_filter=None, recent_days=None):
+    """递归扫描报告根目录下所有 PDF，返回 [{abs_path, rel_path, file_name, size, mtime}]
+    month_filter: 如 "202608" 时只保留 rel_path 路径段中含该年月的文件
+    （目录按 {年月}/{批次}/reports 组织，rel_path 第一段即年月）
+    recent_days: 如 30 时只保留修改时间在最近 N 天内的文件
+    两者同时设置时取并集：目录属于当月 或 文件近 N 天改动 均保留。"""
+    cutoff = time.time() - recent_days * 86400 if recent_days else None
     files = []
     for dirpath, dirnames, filenames in os.walk(root):
         for fn in filenames:
@@ -235,14 +240,23 @@ def scan_pdf_files(root):
                 st = os.stat(abs_path)
             except OSError:
                 continue
+            rel = os.path.relpath(abs_path, root)
+            if month_filter or cutoff:
+                parts = rel.replace("\\", "/").split("/")
+                dir_ok = month_filter is not None and month_filter in parts
+                mtime_ok = cutoff is not None and st.st_mtime >= cutoff
+                if not (dir_ok or mtime_ok):
+                    continue
             files.append({
                 "abs_path": abs_path,
-                "rel_path": os.path.relpath(abs_path, root),
+                "rel_path": rel,
                 "file_name": fn,
                 "size": st.st_size,
                 "mtime": int(st.st_mtime),
             })
-    log.info("扫描到 %d 个 PDF（root=%s）", len(files), root)
+    log.info("扫描到 %d 个 PDF（root=%s%s%s）", len(files), root,
+             f"，仅限月份 {month_filter}" if month_filter else "",
+             f"，仅限近 {recent_days} 天" if recent_days else "")
     return files
 
 
@@ -287,8 +301,11 @@ def render_key(template, hospital_id, row, file_info):
     )
 
 
-def upload_to_rustfs(s3_cfg, key, abs_path):
-    """上传单个文件到 RustFS（S3 兼容），返回 (key, public_url)"""
+def upload_to_rustfs(s3_cfg, key, abs_path, method="put_object"):
+    """上传单个文件到 RustFS（S3 兼容），返回 (key, public_url)
+    method="put_object": 用 boto3 put_object（默认）
+    method="presigned": 预签名 URL + requests PUT（绕开 x-amz-content-sha256 等请求头，
+        用于 RustFS 拒绝 boto3 请求头的场景：XAmzContentSHA256Mismatch: invalid header）"""
     import boto3
     from botocore.config import Config
 
@@ -298,15 +315,33 @@ def upload_to_rustfs(s3_cfg, key, abs_path):
         region_name=s3_cfg.get("region", "us-east-1"),
         aws_access_key_id=s3_cfg["access_key"],
         aws_secret_access_key=s3_cfg["secret_key"],
-        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            # 注意：botocore 1.43+ 已移除 payload_signing_enabled 参数（传了会 TypeError）。
+            # RustFS 的 XAmzContentSHA256Mismatch 问题由 presigned 方案规避：
+            # 预签名 URL 的请求不含 x-amz-content-sha256 头，无需任何兼容参数。
+            # 若改用 put_object 方式且 RustFS 仍拒绝该头，请保持 presigned。
+        ),
     )
-    with open(abs_path, "rb") as f:
-        client.put_object(
-            Bucket=s3_cfg["bucket"],
-            Key=key,
-            Body=f,
-            ContentType="application/pdf",
+    if method == "presigned":
+        url = client.generate_presigned_url(
+            "put_object",
+            Params={"Bucket": s3_cfg["bucket"], "Key": key, "ContentType": "application/pdf"},
+            ExpiresIn=3600,
         )
+        with open(abs_path, "rb") as f:
+            resp = requests.put(url, data=f, headers={"Content-Type": "application/pdf"})
+        if resp.status_code not in (200, 201, 204):
+            raise RuntimeError(f"预签名 PUT 失败：HTTP {resp.status_code} {resp.text[:300]}")
+    else:
+        with open(abs_path, "rb") as f:
+            client.put_object(
+                Bucket=s3_cfg["bucket"],
+                Key=key,
+                Body=f,
+                ContentType="application/pdf",
+            )
     endpoint = s3_cfg["endpoint"].rstrip("/")
     return key, f"{endpoint}/{s3_cfg['bucket']}/{key}"
 
@@ -353,8 +388,11 @@ def run_once(cfg, dry_run=False, samplelist_override=None):
         return
     code_index, seg_index, name_index = build_index(rows)
 
-    # 2. 扫描本地报告文件
-    files = scan_pdf_files(root)
+    # 2. 扫描本地报告文件（初始可只处理当前月份 / 最近 N 天的文件，避免一次扫上万份）
+    only_current_month = cfg.get("only_current_month", False)
+    recent_days = cfg.get("recent_days") or None
+    month_filter = datetime.now().strftime("%Y%m") if only_current_month else None
+    files = scan_pdf_files(root, month_filter=month_filter, recent_days=recent_days)
 
     # 3. 状态
     state_path = cfg.get("state_file", os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"))
@@ -410,7 +448,7 @@ def run_once(cfg, dry_run=False, samplelist_override=None):
             if not s3_cfg:
                 log.warning("未配置 s3，跳过上传：%s", fi["file_name"])
                 continue
-            upload_to_rustfs(s3_cfg, key, abs_path)
+            upload_to_rustfs(s3_cfg, key, abs_path, method=cfg.get("upload_method", "put_object"))
             log.info("已上传：%s → %s（%s，得分 %d）", fi["file_name"], key, matched_by, score)
 
         state[abs_path] = {"size": fi["size"], "mtime": fi["mtime"], "uploaded": True,

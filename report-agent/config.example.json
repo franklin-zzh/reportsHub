@@ -22,6 +22,9 @@
   },
   "key_template": "{hospitalId}/{yyyy}/{MM}/{sampleCode}_{patientName}_{fileName}",
   "report_type_keywords": ["宏基因肠菌检测报告", "肠菌检测报告"],
+  "upload_method": "presigned",
+  "only_current_month": true,
+  "recent_days": 30,
   "agent_hospital_map": {
     "苏州支点严选": "H001"
   },

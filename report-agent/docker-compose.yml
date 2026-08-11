@@ -22,6 +22,9 @@ services:
     volumes:
       # 配置文件（只读）：config.json 中 report_root 必须写 /data/reports、state_file 写 /app/data/state.json
       - ./config.json:/app/config/config.json:ro
+      # 开发便利：agent.py 直接挂载（覆盖镜像内副本），宿主机改动后
+      # `docker compose restart` 即生效，无需重新 build 镜像
+      - ./agent.py:/app/agent.py:ro
       # 状态目录（持久化：已上传/已上报记录，容器重建不丢，重复上传防护依赖它）
       - ./state:/app/data
       # 本地报告根目录（只读：Agent 只读文件并上传，不修改源文件）

@@ -1,9 +1,9 @@
 {
   "local_db": {
-    "host": "192.168.110.16",
+    "host": "127.0.0.1",
     "port": 3306,
-    "user": "root",
-    "password": "fumate",
+    "user": "readonly_user",
+    "password": "",
     "database": "patient_database",
     "charset": "utf8mb4"
   },
@@ -11,17 +11,20 @@
   "s3": {
     "endpoint": "https://rustfs.fmtcloud.cn",
     "region": "us-east-1",
-    "access_key": "POdt8E952gWAaorSkTZF",
-    "secret_key": "BhSmHp41VGUxsEo2aTZNgF5zMY8bR7JAwLc6ifQO",
+    "access_key": "",
+    "secret_key": "",
     "bucket": "fmt-report-push",
     "force_path_style": true
   },
   "cloud_api": {
-    "base_url": "http://你的云端地址/api/reportpush/agent",
-    "agent_token": "mock_agent_token"
+    "base_url": "http://192.168.110.42/api/reportpush/agent",
+    "agent_token": ""
   },
   "key_template": "{hospitalId}/{yyyy}/{MM}/{sampleCode}_{patientName}_{fileName}",
   "report_type_keywords": ["宏基因肠菌检测报告", "肠菌检测报告"],
+  "upload_method": "presigned",
+  "only_current_month": true,
+  "recent_days": 30,
   "agent_hospital_map": {
     "芜湖诺维医疗器械有限公司": "H001"
   },
