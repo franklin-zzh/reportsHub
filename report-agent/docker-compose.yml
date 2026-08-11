@@ -1,0 +1,33 @@
+# 报告推送本地 Agent - Docker Compose
+#
+# 用法：
+#   1. cp config.docker.example.json config.json 并填写凭证
+#   2. docker compose up -d --build
+#   3. docker compose logs -f report-agent       # 查看日志
+#   4. docker compose exec report-agent python agent.py --config /app/config/config.json --once --dry-run --verbose
+#
+# 内存限制：mem_limit 256m（Agent 为轻量脚本，samplelist 全量读取 + 文件索引在 256MB 内
+# 余量充足；如 samplelist 数据量极大可调大，但一般无需超过 512m）
+
+services:
+  report-agent:
+    build: .
+    container_name: report-agent
+    restart: unless-stopped
+    # ---- 内存限制 ----
+    mem_limit: 256m
+    mem_reservation: 128m
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      # 配置文件（只读）：config.json 中 report_root 必须写 /data/reports、state_file 写 /app/data/state.json
+      - ./config.json:/app/config/config.json:ro
+      # 状态目录（持久化：已上传/已上报记录，容器重建不丢，重复上传防护依赖它）
+      - ./state:/app/data
+      # 本地报告根目录（只读：Agent 只读文件并上传，不修改源文件）
+      - /data/data2025/fmt_report_data:/data/reports:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -1,0 +1,31 @@
+{
+  "local_db": {
+    "host": "192.168.110.16",
+    "port": 3306,
+    "user": "report_agent",
+    "password": "******",
+    "database": "patient_database",
+    "charset": "utf8mb4"
+  },
+  "report_root": "/data/data2025/fmt_report_data",
+  "s3": {
+    "endpoint": "https://rustfs.fmtcloud.cn",
+    "region": "us-east-1",
+    "access_key": "******",
+    "secret_key": "******",
+    "bucket": "fmt-report-push",
+    "force_path_style": true
+  },
+  "cloud_api": {
+    "base_url": "http://127.0.0.1:13001/api/reportpush/agent",
+    "agent_token": "******"
+  },
+  "key_template": "{hospitalId}/{yyyy}/{MM}/{sampleCode}_{patientName}_{fileName}",
+  "report_type_keywords": ["宏基因肠菌检测报告", "肠菌检测报告"],
+  "agent_hospital_map": {
+    "苏州支点严选": "H001"
+  },
+  "state_file": "state.json",
+  "interval_seconds": 300,
+  "report_batch_size": 100
+}

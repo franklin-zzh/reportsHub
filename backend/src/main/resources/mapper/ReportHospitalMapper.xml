@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reportpush.mapper.ReportHospitalMapper">
+
+    <sql id="columns">
+        id, hospital_id, agent_name, remark, created_at, updated_at
+    </sql>
+
+    <resultMap id="hospitalMap" type="com.fmtsw.reportpush.entity.ReportHospital">
+        <id property="id" column="id"/>
+        <result property="hospitalId" column="hospital_id"/>
+        <result property="agentName" column="agent_name"/>
+        <result property="remark" column="remark"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="hospitalMap">
+        SELECT <include refid="columns"/>
+        FROM report_hospital
+        ORDER BY hospital_id
+    </select>
+
+    <select id="findByAgentName" resultMap="hospitalMap">
+        SELECT <include refid="columns"/>
+        FROM report_hospital
+        WHERE agent_name = #{agentName}
+        LIMIT 1
+    </select>
+
+    <select id="findByAgentNames" resultMap="hospitalMap">
+        SELECT <include refid="columns"/>
+        FROM report_hospital
+        WHERE agent_name IN
+        <foreach collection="agentNames" item="a" open="(" separator="," close=")">
+            #{a}
+        </foreach>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO report_hospital (hospital_id, agent_name, remark, created_at, updated_at)
+        VALUES (#{hospitalId}, #{agentName}, #{remark}, NOW(), NOW())
+    </insert>
+
+    <update id="update">
+        UPDATE report_hospital
+        SET hospital_id = #{hospitalId},
+            agent_name  = #{agentName},
+            remark      = #{remark},
+            updated_at  = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM report_hospital WHERE id = #{id}
+    </delete>
+
+</mapper>

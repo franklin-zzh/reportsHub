@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reportpush.ordermapper.OrderMapper">
+
+    <!-- 订单基础字段（patient_database.samplelist） -->
+    <sql id="orderColumns">
+        s.sample_id        AS sampleCode,
+        s.name             AS patientName,
+        s.contact_info     AS contactInfo,
+        s.agent            AS agentName,
+        s.seller           AS sellerName,
+        s.arrive_date      AS arriveDate,
+        s.outputdir        AS outputDir,
+        s.report_or_not    AS reportOrNot
+    </sql>
+
+    <!-- 动态过滤条件 -->
+    <sql id="orderWhere">
+        <where>
+            <if test="seller != null and seller != ''">
+                AND s.seller = #{seller}
+            </if>
+            <if test="agentName != null and agentName != ''">
+                AND s.agent = #{agentName}
+            </if>
+            <if test="agentList != null and agentList.size() > 0">
+                AND s.agent IN
+                <foreach collection="agentList" item="ag" open="(" separator="," close=")">
+                    #{ag}
+                </foreach>
+            </if>
+            <if test="nameKeyword != null and nameKeyword != ''">
+                AND s.name LIKE CONCAT('%', #{nameKeyword}, '%')
+            </if>
+            <if test="sampleCodeKeyword != null and sampleCodeKeyword != ''">
+                AND s.sample_id LIKE CONCAT('%', #{sampleCodeKeyword}, '%')
+            </if>
+            <if test="sampleCodeList != null and sampleCodeList.size() > 0">
+                AND s.sample_id IN
+                <foreach collection="sampleCodeList" item="c" open="(" separator="," close=")">
+                    #{c}
+                </foreach>
+            </if>
+            <if test="excludedSampleCodeList != null and excludedSampleCodeList.size() > 0">
+                AND s.sample_id NOT IN
+                <foreach collection="excludedSampleCodeList" item="c" open="(" separator="," close=")">
+                    #{c}
+                </foreach>
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND s.arrive_date &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND s.arrive_date &lt;= #{endDate}
+            </if>
+        </where>
+    </sql>
+
+    <select id="countOrders" resultType="long">
+        SELECT COUNT(*)
+        FROM samplelist s
+        <include refid="orderWhere"/>
+    </select>
+
+    <select id="queryOrders" resultType="com.fmtsw.reportpush.dto.OrderRowDto">
+        SELECT
+        <include refid="orderColumns"/>
+        FROM samplelist s
+        <include refid="orderWhere"/>
+        ORDER BY s.arrive_date DESC, s.sample_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="findBySampleCode" resultType="com.fmtsw.reportpush.dto.OrderRowDto">
+        SELECT
+        <include refid="orderColumns"/>
+        FROM samplelist s
+        WHERE s.sample_id = #{sampleCode}
+        LIMIT 1
+    </select>
+
+    <select id="listAgents" resultType="string">
+        SELECT DISTINCT agent
+        FROM samplelist
+        WHERE agent IS NOT NULL AND agent != ''
+        ORDER BY agent
+    </select>
+
+    <select id="listSellers" resultType="string">
+        SELECT DISTINCT seller
+        FROM samplelist
+        WHERE seller IS NOT NULL AND seller != ''
+        <if test="agentName != null and agentName != ''">
+            AND agent = #{agentName}
+        </if>
+        ORDER BY seller
+    </select>
+
+</mapper>

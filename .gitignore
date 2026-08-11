@@ -1,16 +1,25 @@
 方案设计
+对接文档
+AGENTS.md
 .DS_Store
 .idea
 .dockerdata
+.reasonix/
+reasonix.toml
 
 # database backup
 db/*.sql
 
 # backend
-work_processing_backend/.idea/
-work_processing_backend/logs/
-work_processing_backend/*.log
-work_processing_backend/application-local.yml
+backend/.idea/
+backend/logs/
+backend/*.log
+backend/application-local.yml
+backend/target/
+
+# 本地报告扫描测试数据（模拟服务器 {年月}/{批次}/reports 结构）
+report-test/
+
 
 
 

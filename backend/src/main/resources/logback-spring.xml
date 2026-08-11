@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration scan="true" scanPeriod="60 seconds">
+	<!-- 基础参数 -->
+	<property name="LOG_PATH" value="logs"/>
+	<property name="APP_NAME" value="report-management-backend"/>
+	<property name="MAX_HISTORY" value="30"/>
+	<property name="TOTAL_SIZE_CAP" value="5GB"/>
+	<property name="MAX_FILE_SIZE" value="100MB"/>
+
+	<!-- 通用日志输出格式 -->
+	<property name="LOG_PATTERN"
+	          value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"/>
+
+	<!-- 应用程序日志：按时间+大小滚动 -->
+	<appender name="APP_ROLLING" class="ch.qos.logback.core.rolling.RollingFileAppender">
+		<file>${LOG_PATH}/${APP_NAME}.log</file>
+		<append>true</append>
+		<encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+			<charset>UTF-8</charset>
+			<pattern>${LOG_PATTERN}</pattern>
+		</encoder>
+		<rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+			<!-- 每天一个目录，单文件超过阈值则切分，保留历史与总量限制 -->
+			<fileNamePattern>${LOG_PATH}/%d{yyyy-MM-dd}/${APP_NAME}.%i.log.gz</fileNamePattern>
+			<maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+			<maxHistory>${MAX_HISTORY}</maxHistory>
+			<totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+			<cleanHistoryOnStart>true</cleanHistoryOnStart>
+		</rollingPolicy>
+	</appender>
+
+	<!-- 错误日志独立文件 -->
+	<appender name="ERROR_ROLLING" class="ch.qos.logback.core.rolling.RollingFileAppender">
+		<file>${LOG_PATH}/${APP_NAME}-error.log</file>
+		<append>true</append>
+		<encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+			<charset>UTF-8</charset>
+			<pattern>${LOG_PATTERN}</pattern>
+		</encoder>
+		<filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+			<level>ERROR</level>
+		</filter>
+		<rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+			<fileNamePattern>${LOG_PATH}/%d{yyyy-MM-dd}/${APP_NAME}-error.%i.log.gz</fileNamePattern>
+			<maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+			<maxHistory>${MAX_HISTORY}</maxHistory>
+			<totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+			<cleanHistoryOnStart>true</cleanHistoryOnStart>
+		</rollingPolicy>
+	</appender>
+
+	<!-- 异步包装，降低对主线程影响 -->
+	<appender name="ASYNC_APP" class="ch.qos.logback.classic.AsyncAppender">
+		<queueSize>8192</queueSize>
+		<discardingThreshold>0</discardingThreshold>
+		<neverBlock>true</neverBlock>
+		<appender-ref ref="APP_ROLLING"/>
+	</appender>
+
+	<appender name="ASYNC_ERROR" class="ch.qos.logback.classic.AsyncAppender">
+		<queueSize>4096</queueSize>
+		<discardingThreshold>0</discardingThreshold>
+		<neverBlock>true</neverBlock>
+		<appender-ref ref="ERROR_ROLLING"/>
+	</appender>
+
+	<!-- 关闭控制台输出：不声明 CONSOLE appender 即可 -->
+	<!-- 设置全局日志级别（移除对未定义的 CONSOLE 的引用，否则 Logback 配置加载失败导致日志全部丢失） -->
+	<root level="INFO">
+		<appender-ref ref="ASYNC_APP"/>
+		<appender-ref ref="ASYNC_ERROR"/>
+	</root>
+
+	<!-- 可根据需要单独提高三方依赖日志级别，避免噪声 -->
+	<logger name="org.springframework" level="INFO"/>
+	<logger name="org.mybatis" level="INFO"/>
+	<logger name="com.zaxxer.hikari" level="WARN"/>
+</configuration>
+

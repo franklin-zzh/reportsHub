@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reportpush.mapper.ReportPushRecordMapper">
+
+    <sql id="columns">
+        id, sample_code, patient_name, mobile, agent_name, seller_name,
+        file_object_key, file_url, file_name, file_size, push_status,
+        push_time, fail_reason, uploaded_at, created_at, updated_at
+    </sql>
+
+    <resultMap id="recordMap" type="com.fmtsw.reportpush.entity.ReportPushRecord">
+        <id property="id" column="id"/>
+        <result property="sampleCode" column="sample_code"/>
+        <result property="patientName" column="patient_name"/>
+        <result property="mobile" column="mobile"/>
+        <result property="agentName" column="agent_name"/>
+        <result property="sellerName" column="seller_name"/>
+        <result property="fileObjectKey" column="file_object_key"/>
+        <result property="fileUrl" column="file_url"/>
+        <result property="fileName" column="file_name"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="pushStatus" column="push_status"/>
+        <result property="pushTime" column="push_time"/>
+        <result property="failReason" column="fail_reason"/>
+        <result property="uploadedAt" column="uploaded_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findBySampleCode" resultMap="recordMap">
+        SELECT <include refid="columns"/>
+        FROM report_push_record
+        WHERE sample_code = #{sampleCode}
+        LIMIT 1
+    </select>
+
+    <select id="findBySampleCodes" resultMap="recordMap">
+        SELECT <include refid="columns"/>
+        FROM report_push_record
+        WHERE sample_code IN
+        <foreach collection="codes" item="c" open="(" separator="," close=")">
+            #{c}
+        </foreach>
+    </select>
+
+    <select id="findSampleCodesByStatus" resultType="string">
+        SELECT sample_code
+        FROM report_push_record
+        WHERE push_status = #{status}
+    </select>
+
+    <select id="findAllSampleCodes" resultType="string">
+        SELECT sample_code
+        FROM report_push_record
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO report_push_record
+            (sample_code, patient_name, mobile, agent_name, seller_name,
+             file_object_key, file_url, file_name, file_size, push_status,
+             push_time, fail_reason, uploaded_at, created_at, updated_at)
+        VALUES
+            (#{sampleCode}, #{patientName}, #{mobile}, #{agentName}, #{sellerName},
+             #{fileObjectKey}, #{fileUrl}, #{fileName}, #{fileSize}, #{pushStatus},
+             #{pushTime}, #{failReason}, #{uploadedAt}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE
+            patient_name = VALUES(patient_name),
+            mobile = VALUES(mobile),
+            agent_name = VALUES(agent_name),
+            seller_name = VALUES(seller_name),
+            file_object_key = VALUES(file_object_key),
+            file_url = VALUES(file_url),
+            file_name = VALUES(file_name),
+            file_size = VALUES(file_size),
+            push_status = VALUES(push_status),
+            push_time = VALUES(push_time),
+            fail_reason = VALUES(fail_reason),
+            uploaded_at = VALUES(uploaded_at)
+    </insert>
+
+    <delete id="deleteBySampleCode">
+        DELETE FROM report_push_record WHERE sample_code = #{sampleCode}
+    </delete>
+
+</mapper>

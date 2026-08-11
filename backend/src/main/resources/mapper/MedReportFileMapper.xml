@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.medreportsync.mapper.MedReportFileMapper">
+
+    <resultMap id="MedReportFileResultMap" type="com.fmtsw.medreportsync.entity.MedReportFile">
+        <id property="id" column="id"/>
+        <result property="hospitalId" column="hospital_id"/>
+        <result property="serviceBillId" column="service_bill_id"/>
+        <result property="s3ObjectKey" column="s3_object_key"/>
+        <result property="fileName" column="file_name"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="reportTime" column="report_time"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, hospital_id, service_bill_id, s3_object_key, file_name, file_size, report_time, created_at, updated_at
+    </sql>
+
+    <insert id="insert" parameterType="com.fmtsw.medreportsync.entity.MedReportFile"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into med_report_file (hospital_id, service_bill_id, s3_object_key, file_name, file_size, report_time,
+                                     created_at, updated_at)
+        values (#{hospitalId}, #{serviceBillId}, #{s3ObjectKey}, #{fileName}, #{fileSize}, #{reportTime},
+                #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="findById" parameterType="long" resultMap="MedReportFileResultMap">
+        select <include refid="Base_Column_List"/>
+        from med_report_file
+        where id = #{id}
+    </select>
+
+    <select id="findByHospitalAndBill" resultMap="MedReportFileResultMap">
+        select <include refid="Base_Column_List"/>
+        from med_report_file
+        where hospital_id = #{hospitalId}
+          and service_bill_id = #{serviceBillId}
+        limit 1
+    </select>
+
+    <sql id="Query_Where">
+        <where>
+            hospital_id = #{hospitalId}
+            <if test="serviceBillId != null and serviceBillId != ''">
+                and service_bill_id = #{serviceBillId}
+            </if>
+            <if test="startTime != null and startTime != ''">
+                and report_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null and endTime != ''">
+                and report_time &lt;= #{endTime}
+            </if>
+        </where>
+    </sql>
+
+    <select id="query" resultMap="MedReportFileResultMap">
+        select <include refid="Base_Column_List"/>
+        from med_report_file
+        <include refid="Query_Where"/>
+        order by report_time desc, id desc
+        limit #{offset}, #{size}
+    </select>
+
+    <select id="count" resultType="long">
+        select count(*)
+        from med_report_file
+        <include refid="Query_Where"/>
+    </select>
+
+    <update id="update" parameterType="com.fmtsw.medreportsync.entity.MedReportFile">
+        update med_report_file
+        set s3_object_key = #{s3ObjectKey},
+            file_name     = #{fileName},
+            file_size     = #{fileSize},
+            report_time   = #{reportTime},
+            updated_at    = #{updatedAt}
+        where id = #{id}
+    </update>
+
+    <delete id="deleteById" parameterType="long">
+        delete
+        from med_report_file
+        where id = #{id}
+    </delete>
+
+</mapper>

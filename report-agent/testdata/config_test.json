@@ -1,0 +1,10 @@
+﻿{
+  "local_db": {"host": "127.0.0.1", "port": 3306, "user": "x", "password": "x", "database": "patient_database"},
+  "report_root": "D:/projects/xiansheng/report-agent/testdata/root",
+  "s3": {"endpoint": "https://rustfs.fmtcloud.cn", "region": "us-east-1", "access_key": "x", "secret_key": "x", "bucket": "fmt-report-push"},
+  "cloud_api": {"base_url": "http://127.0.0.1:13001/api/reportpush/agent", "agent_token": "test-token"},
+  "key_template": "{hospitalId}/{yyyy}/{MM}/{sampleCode}_{patientName}_{fileName}",
+  "agent_hospital_map": {"苏州支点严选": "H001", "杭州支点": "H002"},
+  "state_file": "D:/projects/xiansheng/report-agent/testdata/state.json",
+  "interval_seconds": 300
+}

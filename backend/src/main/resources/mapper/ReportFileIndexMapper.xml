@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reportpush.mapper.ReportFileIndexMapper">
+
+    <sql id="columns">
+        id, sample_code, patient_name, agent_name, seller_name, tube_id,
+        file_name, object_key, file_url, file_size, uploaded_at, matched_by, report_date,
+        created_at, updated_at
+    </sql>
+
+    <resultMap id="ReportFileIndexResultMap" type="com.fmtsw.reportpush.entity.ReportFileIndex">
+        <id property="id" column="id"/>
+        <result property="sampleCode" column="sample_code"/>
+        <result property="patientName" column="patient_name"/>
+        <result property="agentName" column="agent_name"/>
+        <result property="sellerName" column="seller_name"/>
+        <result property="tubeId" column="tube_id"/>
+        <result property="fileName" column="file_name"/>
+        <result property="objectKey" column="object_key"/>
+        <result property="fileUrl" column="file_url"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="uploadedAt" column="uploaded_at"/>
+        <result property="matchedBy" column="matched_by"/>
+        <result property="reportDate" column="report_date"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findBySampleCode" resultMap="ReportFileIndexResultMap">
+        SELECT
+        <include refid="columns"/>
+        FROM report_file_index
+        WHERE sample_code = #{sampleCode}
+        ORDER BY uploaded_at DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findByFileName" resultMap="ReportFileIndexResultMap">
+        SELECT
+        <include refid="columns"/>
+        FROM report_file_index
+        WHERE file_name = #{fileName}
+        ORDER BY uploaded_at DESC, id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findByPatientNameAndAgent" resultMap="ReportFileIndexResultMap">
+        SELECT
+        <include refid="columns"/>
+        FROM report_file_index
+        WHERE patient_name = #{patientName}
+        <if test="agentName != null and agentName != ''">
+            AND agent_name = #{agentName}
+        </if>
+        ORDER BY uploaded_at DESC, id DESC
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM report_file_index
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO report_file_index
+            (sample_code, patient_name, agent_name, seller_name, tube_id,
+             file_name, object_key, file_url, file_size, uploaded_at, matched_by, report_date)
+        VALUES
+            (#{sampleCode}, #{patientName}, #{agentName}, #{sellerName}, #{tubeId},
+             #{fileName}, #{objectKey}, #{fileUrl}, #{fileSize}, #{uploadedAt}, #{matchedBy}, #{reportDate})
+        ON DUPLICATE KEY UPDATE
+            sample_code   = VALUES(sample_code),
+            patient_name  = VALUES(patient_name),
+            agent_name    = VALUES(agent_name),
+            seller_name   = VALUES(seller_name),
+            tube_id       = VALUES(tube_id),
+            file_name     = VALUES(file_name),
+            file_url      = VALUES(file_url),
+            file_size     = VALUES(file_size),
+            uploaded_at   = VALUES(uploaded_at),
+            matched_by    = VALUES(matched_by),
+            report_date   = VALUES(report_date)
+    </insert>
+
+    <delete id="deleteByObjectKey">
+        DELETE FROM report_file_index WHERE object_key = #{objectKey}
+    </delete>
+
+</mapper>

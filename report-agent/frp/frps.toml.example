@@ -1,0 +1,11 @@
+# frps 服务端配置（部署在【公网服务器】上，frp 0.52+ TOML 格式）
+# 下载：https://github.com/fatedier/frp/releases  （frp_xxx_linux_amd64.tar.gz）
+# 运行：./frps -c frps.toml   （建议 systemd 托管）
+
+bindPort = 7000        # frp 控制通道端口（frpc 连这个）
+vhostHTTPPort = 8080   # HTTP 类型代理入口端口（Agent 访问这个）
+auth.method = "token"
+auth.token = "your-frp-token"   # 与 frpc 保持一致，改一个随机串
+
+# 可选：限制只允许报告服务器 IP 连入（更安全）
+# allowPorts = [{ start = 7000, end = 7000 }]

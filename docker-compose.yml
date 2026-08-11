@@ -2,7 +2,7 @@ services:
 # 1. MySQL 数据库
   db:
     image: mysql:8.0
-    container_name: mysql8-dev-wp
+    container_name: mysql8-dev-rm
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: fumate
@@ -14,7 +14,7 @@ services:
 # 2. Redis 缓存
   redis:
     image: redis:6.2   # 推荐 6.x 稳定版
-    container_name: redis-dev-wp
+    container_name: redis-dev-rm
     restart: always
     ports:
       - "6381:6379"   # 宿主机 6380 映射容器 6379
@@ -24,7 +24,7 @@ services:
 # 3. RabbitMQ 消息队列
   rabbitmq:
     image: rabbitmq:3.12-management   # 必须带 -management 后缀，才有直观的网页控制台
-    container_name: rabbitmq-dev-wp
+    container_name: rabbitmq-dev-rm
     restart: always
     environment:
       RABBITMQ_DEFAULT_USER: fumate   # 统一你的账号名

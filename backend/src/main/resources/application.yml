@@ -1,0 +1,221 @@
+server:
+  port: 13001
+
+spring:
+  profiles:
+    active: local
+  application:
+    name: report-management-backend
+
+  # 文件上传配置
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 100MB
+      max-request-size: 100MB
+      file-size-threshold: 2KB
+
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # MedReportSync：db_report_bridge
+    url: jdbc:mysql://localhost:3306/db_report_bridge?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: fumate
+    type: org.apache.tomcat.jdbc.pool.DataSource
+    # 2. Hikari 配置
+    hikari:
+      minimum-idle: 5                      # 最小空闲连接数
+      maximum-pool-size: 20                # 允许的最大连接数限制
+      connection-timeout: 30000            # 获取连接的最大等待时间（30秒）
+      max-lifetime: 1800000                # 一个连接在池中的最大寿命（30分钟，防MySQL断开连接死锁）
+      idle-timeout: 600000                 # 连接允许空闲的最大时间（10分钟）
+
+  # RabbitMQ配置
+  rabbitmq:
+    host: localhost
+    # MedReportSync：5673
+    port: 5673
+    username: fumate
+    password: fumate
+    virtual-host: /
+    listener:
+      simple:
+        acknowledge-mode: auto
+        concurrency: ${RABBIT_MIN_CONCURRENCY:3}
+        max-concurrency: ${RABBIT_MAX_CONCURRENCY:10}
+        prefetch: ${RABBIT_PREFETCH:1}
+        retry:
+          enabled: true
+          max-attempts: 3
+
+    publisher-confirm-type: correlated
+    publisher-returns: true
+
+  # Redis配置
+  data:
+    redis:
+      host: localhost
+      # MedReportSync：6380
+      port: 6380
+      password: fumate
+      database: 0
+      timeout: 10000ms
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 2
+          max-wait: 30000ms
+        shutdown-timeout: 5000ms
+      connect-timeout: 5000ms
+      socket-timeout: 3000ms
+
+# MyBatis配置
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.fmtsw.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# ===================================================================
+# 业务配置（核心重构部分）
+# ===================================================================
+business:
+  # 1. 阿里云 OSS 存储配置（完全替代原 RustFS）
+  # 推荐使用 ${变量名:默认值} 的安全写法，方便后续通过 Docker 环境变量直接注入敏感 Key
+  aliyun-oss:
+    endpoint: oss-cn-beijing.aliyuncs.com    # 华北2（北京）
+    access-key-id: ${OSS_ACCESS_KEY_ID:your_aliyun_access_key_id}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:your_aliyun_access_key_secret}
+    bucket-name: fmt-report-pdf              # 报告PDF专用 Bucket
+    # 选填项：如果以后前端需要直传或者需要内网加速，可以在这里扩展 url-prefix
+
+  # 2. RustFS/S3 兼容存储配置（MedReportSync 第三方报告文件存储）
+  rustfs:
+    s3:
+      endpoint: ${RUSTFS_S3_ENDPOINT:https://rustfs.fmtcloud.cn}
+      region: ${RUSTFS_S3_REGION:us-east-1}
+      access-key: ${RUSTFS_S3_ACCESS_KEY:your_access_key}
+      secret-key: ${RUSTFS_S3_SECRET_KEY:your_secret_key}
+      bucket-name: ${RUSTFS_S3_BUCKET_NAME:fmt-xiansheng}
+      force-path-style: true
+      # 报告对象根目录：thirdparty-report-bridge/{hospitalId}/{yyyy}/{MM}/{原始文件名}
+      root-directory: ${RUSTFS_S3_ROOT_DIRECTORY:thirdparty-report-bridge}
+
+  # 3. MedReportSync 业务参数
+  medreport-sync:
+    # 查询接口返回的下载 URL 有效期（分钟）
+    presigned-url-expire-minutes: ${MEDREPORT_PRESIGNED_MINUTES:30}
+    # 管理端列表默认分页大小
+    default-page-size: ${MEDREPORT_PAGE_SIZE:20}
+
+  # 4. 待定第三方业务接口（完全剔除原先声 yoai 和 LIMS 接口）
+  # 抽象出一套标准的通用对接结构，等未来拿到第三方文档后，直接填入即可，代码层可面向接口开发
+  external-api:
+    # 2.1 本系统调用外部第三方时使用的客户端配置（保留）
+    base-url: ${EXTERNAL_API_BASE_URL:http://api-placeholder.com}
+    app-key: ${EXTERNAL_API_APP_KEY:waiting_for_key}
+    app-secret: ${EXTERNAL_API_APP_SECRET:waiting_for_secret}
+    # 预留可能需要的安全凭证或渠道标识
+    tenant-id: ${EXTERNAL_API_TENANT_ID:default}
+
+    # 2.2 外部第三方/其他医院调用本系统标准接口时的服务端鉴权配置
+    server:
+      enabled: true   # 鉴权已打开，Postman 测试需加 Header
+      clients:
+        default:
+          app-key: ${EXTERNAL_API_APP_KEY:waiting_for_key}
+          app-secret: ${EXTERNAL_API_APP_SECRET:waiting_for_secret}
+          # 允许查询的医院ID，逗号分隔；"*" 表示不限制
+          allowed-hospital-ids: "*"
+
+  # 5. RabbitMQ 队列名称保持不变
+  rabbitmq:
+    queue:
+      order-notification: q.order.notification
+
+  # 6. 订单库（只读数据源）：本地服务器 192.168.110.16，仅提供订单基础信息，绝不写入
+  #    库表：patient_database.samplelist（sample_id=采样编码、name、agent=机构、seller=销售、contact_info=手机号）
+  order-db:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${ORDER_DB_URL:jdbc:mysql://192.168.110.16:3306/patient_database?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${ORDER_DB_USERNAME:root}
+    password: ${ORDER_DB_PASSWORD:fumate}
+
+  # 7. 报告推送（ReportPush）业务参数：读取本地订单 → 确认服务器报告文件 → 存 RustFS → 推送给医院
+  report-push:
+    # 医院推送接口地址（POST，Query 参数：id_code/sampleCode/name/mobile/file_path）
+    # 默认值按对方示例推断（fc-mp-{空间ID}.next.bspapp.com/api_push_report），上线前务必用真实地址覆盖
+    hospital-push-url: ${REPORT_PUSH_HOSPITAL_URL:https://fc-mp-c397af13-7bd8-45dd-97bc-b402019c0195.next.bspapp.com/api_push_report}
+    # 我方身份识别码
+    id-code: ${REPORT_PUSH_ID_CODE:beijingfumate}
+    # 报告文件根目录（后端所在服务器的本地路径，也可填 UNC 如 \\192.168.110.16\...）
+    # 目录结构约定：{base-path}/{销售}/{机构}/*.pdf
+    base-path: ${REPORT_PUSH_BASE_PATH:/data/data2025/fmt_report_data}
+    # 推送接口超时（秒）
+    push-timeout-seconds: ${REPORT_PUSH_TIMEOUT_SECONDS:15}
+    # 本地报告服务器 Agent 同步接口鉴权 Token（请求头 X-Agent-Token；不配置则拒绝 Agent 请求）
+    agent-token: ${REPORT_PUSH_AGENT_TOKEN:}
+    # ReportPush 专用 RustFS/S3（独立桶 fmt-report-push，凭证按该容器单独分配）
+    # 桶内目录分类：{hospitalId}/{yyyy}/{MM}/{sampleCode}_{文件名}
+    s3:
+      endpoint: ${REPORT_PUSH_S3_ENDPOINT:https://rustfs.fmtcloud.cn}
+      region: ${REPORT_PUSH_S3_REGION:us-east-1}
+      access-key: ${REPORT_PUSH_S3_ACCESS_KEY:your_report_push_access_key}
+      secret-key: ${REPORT_PUSH_S3_SECRET_KEY:your_report_push_secret_key}
+      bucket-name: ${REPORT_PUSH_S3_BUCKET_NAME:fmt-report-push}
+      force-path-style: true
+
+# 监控和健康检查配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,env,configprops,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+    metrics:
+      enabled: true
+    binders:
+      processor:
+        enabled: false
+  health:
+    db:
+      enabled: true
+    redis:
+      enabled: true
+    rabbit:
+      enabled: true
+    diskspace:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  jmx:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  level:
+    com.fmtsw.mapper: DEBUG
+    org.springframework.amqp: INFO
+    # 🛠️ 修正：你上面强制指定了使用 tomcat 连接池，所以应该监听 org.apache.tomcat.jdbc 的日志，而不是 hikari
+    org.apache.tomcat.jdbc: DEBUG
+    org.springframework.data.redis: DEBUG
+
+# 自定义安全配置
+security:
+  jwt:
+    issuer: report-management-platform
+    secret: ${JWT_SECRET:ea43bae91a18a025bc90c6456bd7e1d2c562b6043c3fee2b416e284ea3e6d6c8}
+    access-token-expire-seconds: 7200    # 2 小时
+    refresh-token-expire-seconds: 604800 # 7 天
+  password:
+    bcrypt-strength: 12
