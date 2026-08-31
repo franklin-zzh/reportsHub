@@ -6,6 +6,7 @@ AGENTS.md
 .dockerdata
 .reasonix/
 reasonix.toml
+%TEMP%
 
 # database backup
 db/*.sql
@@ -17,6 +18,12 @@ backend/*.log
 backend/application-local.yml
 backend/target/
 
+
+report-agent/.idea/
+report-agent/__pycache__/
+report-agent/frp/
+report-agent/testdata/
+report-agent/config.json
 # 本地报告扫描测试数据（模拟服务器 {年月}/{批次}/reports 结构）
 report-test/
 

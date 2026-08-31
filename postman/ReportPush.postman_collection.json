@@ -1,0 +1,221 @@
+{
+  "info": {
+    "_postman_id": "f3a8c2b4-7d1e-4a6f-9c05-ReportPush0001",
+    "name": "ReportPush 报告推送测试",
+    "description": "报告推送（ReportPush）模块 Postman 测试集合：\n\n1. 登录获取 Token（我方后端 /api/auth/login）\n2. 查询推送订单列表（GET /api/reportpush/manage/orders）\n3. 确认上传报告（POST /api/reportpush/manage/orders/{sampleCode}/upload）\n4. 推送给医院（POST /api/reportpush/manage/orders/{sampleCode}/push）\n5. 直接调用医院接口 /api_push_report（模拟后端发出的原始请求，用于排查对方返回）\n\n使用前先导入配套环境 ReportPush.postman_environment.json，并填写真实账号密码。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. 登录获取 Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "auth", "login"]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"username\": \"{{username}}\",\n    \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "description": "登录成功后自动把 data.token 写入环境变量 accessToken，后续请求自动携带 Bearer Token。"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+              "pm.test('业务 code=200', () => pm.expect(json.code).to.eql(200));",
+              "if (json.data && json.data.token) {",
+              "    pm.environment.set('accessToken', json.data.token);",
+              "    console.log('accessToken 已写入环境变量');",
+              "} else {",
+              "    pm.expect.fail('响应中没有 data.token，请检查账号密码');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "1. 查询推送订单列表",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reportpush/manage/orders?keyword={{sampleCode}}&page=1&size=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reportpush", "manage", "orders"],
+          "query": [
+            { "key": "keyword", "value": "{{sampleCode}}", "description": "按采样编码/姓名/机构模糊查询，可留空" },
+            { "key": "page", "value": "1" },
+            { "key": "size", "value": "10" }
+          ]
+        },
+        "description": "查询 ReportPush 订单列表（需登录后自动携带 Token）。"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test('业务 code=200', () => pm.expect(json.code).to.eql(200));",
+              "if (json.data && json.data.records) {",
+              "    console.log('共 ' + json.data.records.length + ' 条记录');",
+              "    if (json.data.records.length > 0) {",
+              "        pm.environment.set('sampleCode', json.data.records[0].sampleCode);",
+              "        console.log('已将第一条记录的 sampleCode 写入环境变量: ' + json.data.records[0].sampleCode);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "2. 确认上传报告（可选）",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reportpush/manage/orders/{{sampleCode}}/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reportpush", "manage", "orders", "{{sampleCode}}", "upload"]
+        },
+        "description": "智能匹配本地报告文件并上传到 RustFS（若 Agent 已登记过会直接登记）。推送前可先执行此步骤。"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test('业务 code=200', () => pm.expect(json.code).to.eql(200));",
+              "if (json.data && json.data.fileUrl) {",
+              "    pm.environment.set('file_path', json.data.fileUrl);",
+              "    pm.environment.set('patientName', json.data.patientName || '');",
+              "    console.log('file_path: ' + json.data.fileUrl);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "3. 推送报告给医院（我方后端）",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/reportpush/manage/orders/{{sampleCode}}/push",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "reportpush", "manage", "orders", "{{sampleCode}}", "push"]
+        },
+        "description": "触发后端推送到医院接口：POST {hospital-push-url}?id_code=...&sampleCode=...&name=...&mobile=...&file_path=...\n\n注意：后端返回 code=200 只代表请求处理成功，推送是否成功要看 data.pushStatus：\n- 2 = 推送成功\n- 3 = 推送失败（看 data.failReason，如 HTTP 200：{\"code\":500,...}）"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test('业务 code=200', () => pm.expect(json.code).to.eql(200));",
+              "if (json.data) {",
+              "    const d = json.data;",
+              "    pm.test('pushStatus=2（推送成功）', () => pm.expect(d.pushStatus).to.eql(2));",
+              "    console.log('sampleCode : ' + d.sampleCode);",
+              "    console.log('patientName: ' + d.patientName);",
+              "    console.log('fileUrl    : ' + d.fileUrl);",
+              "    console.log('pushStatus : ' + d.pushStatus + '（2成功/3失败）');",
+              "    console.log('failReason : ' + d.failReason);",
+              "    if (d.pushStatus !== 2) {",
+              "        pm.test('推送失败原因：' + d.failReason, () => true);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "4. 直接调用医院接口（模拟后端发出的请求）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "url": {
+          "raw": "{{hospitalUrl}}?id_code={{id_code}}&sampleCode={{sampleCode}}&name={{patientName}}&mobile={{mobile}}&file_path={{file_path}}",
+          "host": ["{{hospitalUrl}}"],
+          "query": [
+            { "key": "id_code", "value": "{{id_code}}", "description": "身份识别码（全局配置 business.report-push.id-code）" },
+            { "key": "sampleCode", "value": "{{sampleCode}}", "description": "采样编码（本地订单库 samplelist.sample_id 原值，未做转换）" },
+            { "key": "name", "value": "{{patientName}}", "description": "患者姓名" },
+            { "key": "mobile", "value": "{{mobile}}", "description": "手机号（非必填；contact_info 非 7~20 位数字时后端不传）" },
+            { "key": "file_path", "value": "{{file_path}}", "description": "报告文件公开读 URL" }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": ""
+        },
+        "description": "绕过我方后端，直接按后端 push() 的构造方式请求医院接口（参数全部在 Query，body 为空），用于排查对方返回。\n\n注意：此请求不带我方 Token，是第三方接口。响应为 HTTP 200 + JSON，如：\n- 成功：{\"code\":200,...}\n- 失败：{\"code\":500,\"msg\":\"未查询到采样信息！\"}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.eql(200));",
+              "pm.test('对方业务 code=200', () => pm.expect(json.code).to.eql(200));",
+              "console.log('对方完整响应: ' + JSON.stringify(json));",
+              "if (json.code !== 200) {",
+              "    console.log('推送被对方拒绝: ' + json.msg);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": []
+}
