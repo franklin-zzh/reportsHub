@@ -32,6 +32,11 @@ public interface OrderMapper {
     OrderRowDto findBySampleCode(@Param("sampleCode") String sampleCode);
 
     /**
+     * 按样本管编码查询单个订单
+     */
+    OrderRowDto findByTubeId(@Param("tubeId") String tubeId);
+
+    /**
      * 去重机构列表（筛选下拉）
      */
     List<String> listAgents();

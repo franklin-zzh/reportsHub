@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reporthub.mapper.HubReportMapper">
+
+    <resultMap id="BaseResultMap" type="com.fmtsw.reporthub.entity.HubReport">
+        <id column="id" property="id"/>
+        <result column="report_id" property="reportId"/>
+        <result column="sample_code" property="sampleCode"/>
+        <result column="tube_id" property="tubeId"/>
+        <result column="patient_name" property="patientName"/>
+        <result column="agent_name" property="agentName"/>
+        <result column="test_item" property="testItem"/>
+        <result column="version" property="version"/>
+        <result column="report_status" property="reportStatus"/>
+        <result column="is_latest" property="isLatest"/>
+        <result column="superseded_by" property="supersededBy"/>
+        <result column="cancel_reason" property="cancelReason"/>
+        <result column="report_path" property="reportPath"/>
+        <result column="issued_at" property="issuedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Columns">
+        id, report_id, sample_code, tube_id, patient_name, agent_name, test_item,
+        version, report_status, is_latest, superseded_by, cancel_reason, report_path, issued_at,
+        created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByReportId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report
+        WHERE report_id = #{reportId}
+    </select>
+
+    <select id="selectLatestBySampleCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report
+        WHERE sample_code = #{sampleCode} AND is_latest = 1
+        ORDER BY version DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestByTubeId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report
+        WHERE tube_id = #{tubeId} AND is_latest = 1
+        ORDER BY version DESC
+        LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO hub_report (
+            report_id, sample_code, tube_id, patient_name, agent_name, test_item,
+            version, report_status, is_latest, superseded_by, cancel_reason, report_path, issued_at,
+            created_at, updated_at
+        ) VALUES (
+            #{reportId}, #{sampleCode}, #{tubeId}, #{patientName}, #{agentName}, #{testItem},
+            #{version}, #{reportStatus}, #{isLatest}, #{supersededBy}, #{cancelReason}, #{reportPath}, #{issuedAt},
+            NOW(), NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE hub_report
+        <set>
+            <if test="tubeId != null">tube_id = #{tubeId},</if>
+            <if test="patientName != null">patient_name = #{patientName},</if>
+            <if test="agentName != null">agent_name = #{agentName},</if>
+            <if test="testItem != null">test_item = #{testItem},</if>
+            <if test="reportStatus != null">report_status = #{reportStatus},</if>
+            <if test="isLatest != null">is_latest = #{isLatest},</if>
+            <if test="supersededBy != null">superseded_by = #{supersededBy},</if>
+            <if test="cancelReason != null">cancel_reason = #{cancelReason},</if>
+            <if test="reportPath != null">report_path = #{reportPath},</if>
+            <if test="issuedAt != null">issued_at = #{issuedAt},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="demoteOldVersions">
+        UPDATE hub_report
+        SET is_latest = 0, superseded_by = #{newReportId}, updated_at = NOW()
+        WHERE sample_code = #{sampleCode} AND version &lt; #{newVersion} AND is_latest = 1
+    </update>
+
+    <select id="queryReportRows" resultType="com.fmtsw.reporthub.dto.ReportRowDto">
+        SELECT
+            r.id AS reportDbId,
+            r.report_id AS reportId,
+            r.sample_code AS sampleCode,
+            r.tube_id AS tubeId,
+            r.patient_name AS patientName,
+            r.agent_name AS agentName,
+            c.hospital_id AS hospitalId,
+            c.hospital_name AS hospitalName,
+            r.test_item AS testItem,
+            r.version AS version,
+            (r.is_latest = 1) AS isLatest,
+            r.report_status AS reportStatus,
+            t.id AS targetId,
+            COALESCE(t.delivery_status, 'PENDING') AS deliveryStatus,
+            COALESCE(t.retry_count, 0) AS retryCount,
+            f.file_size AS fileSize,
+            f.file_name AS fileName,
+            r.report_path AS reportPath,
+            f.compression_ratio AS compressionRatio,
+            (f.is_digitally_signed = 1) AS isDigitallySigned,
+            COALESCE(t.fetched_count, 0) AS fetchedCount,
+            t.first_fetched_at AS firstFetchedAt,
+            t.acked_at AS ackedAt,
+            t.fail_reason AS failReason,
+            r.updated_at AS updatedAt
+        FROM hub_report r
+        LEFT JOIN hub_hospital_config c ON c.agent_name = r.agent_name
+        LEFT JOIN hub_delivery_target t ON t.report_id = r.report_id AND t.hospital_id = c.hospital_id
+        LEFT JOIN hub_report_file f ON f.id = (
+            SELECT id FROM hub_report_file
+            WHERE report_id = r.report_id
+            ORDER BY CASE WHEN file_type = 'DERIVED_COMPRESSED' THEN 1 ELSE 2 END ASC
+            LIMIT 1
+        )
+        <where>
+            r.is_latest = 1
+            <if test="agentName != null and agentName != ''">
+                AND r.agent_name = #{agentName}
+            </if>
+            <if test="hospitalId != null and hospitalId != ''">
+                AND c.hospital_id = #{hospitalId}
+            </if>
+            <if test="deliveryStatus != null and deliveryStatus != ''">
+                AND t.delivery_status = #{deliveryStatus}
+            </if>
+            <if test="sampleCode != null and sampleCode != ''">
+                AND r.sample_code LIKE CONCAT('%', #{sampleCode}, '%')
+            </if>
+            <if test="tubeId != null and tubeId != ''">
+                AND r.tube_id LIKE CONCAT('%', #{tubeId}, '%')
+            </if>
+            <if test="patientName != null and patientName != ''">
+                AND r.patient_name LIKE CONCAT('%', #{patientName}, '%')
+            </if>
+            <if test="allowedAgents != null and allowedAgents.size() > 0">
+                AND r.agent_name IN
+                <foreach collection="allowedAgents" item="a" open="(" separator="," close=")">
+                    #{a}
+                </foreach>
+            </if>
+        </where>
+        ORDER BY r.id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countReportRows" resultType="long">
+        SELECT COUNT(r.id)
+        FROM hub_report r
+        LEFT JOIN hub_hospital_config c ON c.agent_name = r.agent_name
+        LEFT JOIN hub_delivery_target t ON t.report_id = r.report_id AND t.hospital_id = c.hospital_id
+        <where>
+            r.is_latest = 1
+            <if test="agentName != null and agentName != ''">
+                AND r.agent_name = #{agentName}
+            </if>
+            <if test="hospitalId != null and hospitalId != ''">
+                AND c.hospital_id = #{hospitalId}
+            </if>
+            <if test="deliveryStatus != null and deliveryStatus != ''">
+                AND t.delivery_status = #{deliveryStatus}
+            </if>
+            <if test="sampleCode != null and sampleCode != ''">
+                AND r.sample_code LIKE CONCAT('%', #{sampleCode}, '%')
+            </if>
+            <if test="tubeId != null and tubeId != ''">
+                AND r.tube_id LIKE CONCAT('%', #{tubeId}, '%')
+            </if>
+            <if test="patientName != null and patientName != ''">
+                AND r.patient_name LIKE CONCAT('%', #{patientName}, '%')
+            </if>
+            <if test="allowedAgents != null and allowedAgents.size() > 0">
+                AND r.agent_name IN
+                <foreach collection="allowedAgents" item="a" open="(" separator="," close=")">
+                    #{a}
+                </foreach>
+            </if>
+        </where>
+    </select>
+
+</mapper>

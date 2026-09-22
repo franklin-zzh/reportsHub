@@ -5,13 +5,15 @@
     <!-- 订单基础字段（patient_database.samplelist） -->
     <sql id="orderColumns">
         s.sample_id        AS sampleCode,
+        s.tube_id          AS tubeId,
         s.name             AS patientName,
         s.contact_info     AS contactInfo,
         s.agent            AS agentName,
         s.seller           AS sellerName,
         s.arrive_date      AS arriveDate,
         s.outputdir        AS outputDir,
-        s.report_or_not    AS reportOrNot
+        s.report_or_not    AS reportOrNot,
+        s.reportPath       AS reportPath
     </sql>
 
     <!-- 动态过滤条件 -->
@@ -76,6 +78,14 @@
         <include refid="orderColumns"/>
         FROM samplelist s
         WHERE s.sample_id = #{sampleCode}
+        LIMIT 1
+    </select>
+
+    <select id="findByTubeId" resultType="com.fmtsw.reportpush.dto.OrderRowDto">
+        SELECT
+        <include refid="orderColumns"/>
+        FROM samplelist s
+        WHERE s.tube_id = #{tubeId}
         LIMIT 1
     </select>
 

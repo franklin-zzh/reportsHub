@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reporthub.mapper.HubHospitalConfigMapper">
+
+    <resultMap id="BaseResultMap" type="com.fmtsw.reporthub.entity.HubHospitalConfig">
+        <id column="id" property="id"/>
+        <result column="hospital_id" property="hospitalId"/>
+        <result column="hospital_name" property="hospitalName"/>
+        <result column="agent_name" property="agentName"/>
+        <result column="dispatch_mode" property="dispatchMode"/>
+        <result column="push_url" property="pushUrl"/>
+        <result column="push_timeout_sec" property="pushTimeoutSec"/>
+        <result column="max_retries" property="maxRetries"/>
+        <result column="auth_policy" property="authPolicy"/>
+        <result column="app_key" property="appKey"/>
+        <result column="app_secret" property="appSecret"/>
+        <result column="ip_whitelist" property="ipWhitelist"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Columns">
+        id, hospital_id, hospital_name, agent_name, dispatch_mode, push_url,
+        push_timeout_sec, max_retries, auth_policy, app_key, app_secret,
+        ip_whitelist, status, remark, created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_hospital_config
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByHospitalId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_hospital_config
+        WHERE hospital_id = #{hospitalId}
+    </select>
+
+    <select id="selectByAgentName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_hospital_config
+        WHERE agent_name = #{agentName}
+        LIMIT 1
+    </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_hospital_config
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO hub_hospital_config (
+            hospital_id, hospital_name, agent_name, dispatch_mode, push_url,
+            push_timeout_sec, max_retries, auth_policy, app_key, app_secret,
+            ip_whitelist, status, remark, created_at, updated_at
+        ) VALUES (
+            #{hospitalId}, #{hospitalName}, #{agentName}, #{dispatchMode}, #{pushUrl},
+            #{pushTimeoutSec}, #{maxRetries}, #{authPolicy}, #{appKey}, #{appSecret},
+            #{ipWhitelist}, #{status}, #{remark}, NOW(), NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE hub_hospital_config
+        <set>
+            <if test="hospitalName != null">hospital_name = #{hospitalName},</if>
+            <if test="agentName != null">agent_name = #{agentName},</if>
+            <if test="dispatchMode != null">dispatch_mode = #{dispatchMode},</if>
+            <if test="pushUrl != null">push_url = #{pushUrl},</if>
+            <if test="pushTimeoutSec != null">push_timeout_sec = #{pushTimeoutSec},</if>
+            <if test="maxRetries != null">max_retries = #{maxRetries},</if>
+            <if test="authPolicy != null">auth_policy = #{authPolicy},</if>
+            <if test="appKey != null">app_key = #{appKey},</if>
+            <if test="appSecret != null">app_secret = #{appSecret},</if>
+            <if test="ipWhitelist != null">ip_whitelist = #{ipWhitelist},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM hub_hospital_config WHERE id = #{id}
+    </delete>
+
+</mapper>

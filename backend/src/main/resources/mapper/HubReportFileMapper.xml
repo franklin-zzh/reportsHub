@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reporthub.mapper.HubReportFileMapper">
+
+    <resultMap id="BaseResultMap" type="com.fmtsw.reporthub.entity.HubReportFile">
+        <id column="id" property="id"/>
+        <result column="report_id" property="reportId"/>
+        <result column="file_type" property="fileType"/>
+        <result column="storage_provider" property="storageProvider"/>
+        <result column="bucket_name" property="bucketName"/>
+        <result column="object_key" property="objectKey"/>
+        <result column="file_name" property="fileName"/>
+        <result column="file_path" property="filePath"/>
+        <result column="file_size" property="fileSize"/>
+        <result column="sha256_hash" property="sha256Hash"/>
+        <result column="is_digitally_signed" property="isDigitallySigned"/>
+        <result column="compression_ratio" property="compressionRatio"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Columns">
+        id, report_id, file_type, storage_provider, bucket_name, object_key,
+        file_name, file_path, file_size, sha256_hash, is_digitally_signed, compression_ratio, created_at
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report_file
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByReportId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report_file
+        WHERE report_id = #{reportId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectDerivedOrRawByReportId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report_file
+        WHERE report_id = #{reportId}
+        ORDER BY CASE WHEN file_type = 'DERIVED_COMPRESSED' THEN 1 ELSE 2 END ASC
+        LIMIT 1
+    </select>
+
+    <select id="selectByObjectKey" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_report_file
+        WHERE object_key = #{objectKey}
+        LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO hub_report_file (
+            report_id, file_type, storage_provider, bucket_name, object_key,
+            file_name, file_path, file_size, sha256_hash, is_digitally_signed, compression_ratio, created_at
+        ) VALUES (
+            #{reportId}, #{fileType}, #{storageProvider}, #{bucketName}, #{objectKey},
+            #{fileName}, #{filePath}, #{fileSize}, #{sha256Hash}, #{isDigitallySigned}, #{compressionRatio}, NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE hub_report_file
+        <set>
+            <if test="fileType != null">file_type = #{fileType},</if>
+            <if test="storageProvider != null">storage_provider = #{storageProvider},</if>
+            <if test="bucketName != null">bucket_name = #{bucketName},</if>
+            <if test="fileName != null">file_name = #{fileName},</if>
+            <if test="filePath != null">file_path = #{filePath},</if>
+            <if test="fileSize != null">file_size = #{fileSize},</if>
+            <if test="sha256Hash != null">sha256_hash = #{sha256Hash},</if>
+            <if test="isDigitallySigned != null">is_digitally_signed = #{isDigitallySigned},</if>
+            <if test="compressionRatio != null">compression_ratio = #{compressionRatio},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteByReportId">
+        DELETE FROM hub_report_file WHERE report_id = #{reportId}
+    </delete>
+
+</mapper>

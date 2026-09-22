@@ -32,6 +32,12 @@ export const asyncRoutes = [
         name: 'OrderRoot',
         redirect: '/orders', // 默认重定向到订单页面
       },
+      {
+        path: 'reporthub',
+        name: 'ReportHub',
+        component: () => import('../views/reporthub/ReportHubPage.vue'),
+        meta: { title: '报告分发中台', requiresAuth: true }
+      },
     ],
   },
 ]

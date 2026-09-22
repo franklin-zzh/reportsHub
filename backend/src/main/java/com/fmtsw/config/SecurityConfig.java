@@ -48,6 +48,7 @@ public class SecurityConfig {
                                 "/api/external/**",    // 放行第三方标准接口，由接口自身做 AppKey 鉴权
                                 "/api/medreportsync/thirdparty/**",  // 放行 MedReportSync 第三方查询，由接口自身做医院凭证鉴权
                                 "/api/reportpush/agent/**",  // 放行本地报告服务器 Agent 同步接口，由接口自身做 X-Agent-Token 鉴权
+                                "/api/open/**",        // 放行 ReportHub 开放接口（只读直链、Pull查询、ACK回执、Agent上报）
                                 "/swagger-ui/**",      // 放行 Swagger UI 的所有静态资源 (HTML, JS, CSS 等)
                                 "/v3/api-docs/**"      // 放行 OpenAPI 的核心 JSON 数据接口 (极其重要)
 

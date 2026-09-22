@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-@MapperScan(basePackages = {"com.fmtsw.mapper", "com.fmtsw.medreportsync.mapper", "com.fmtsw.reportpush.mapper"},
+@MapperScan(basePackages = {"com.fmtsw.mapper", "com.fmtsw.medreportsync.mapper", "com.fmtsw.reportpush.mapper", "com.fmtsw.reporthub.mapper"},
         sqlSessionFactoryRef = "primarySqlSessionFactory",
         sqlSessionTemplateRef = "primarySqlSessionTemplate")
 public class ReportManagementApplication {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reporthub.mapper.HubDeliveryAttemptMapper">
+
+    <resultMap id="BaseResultMap" type="com.fmtsw.reporthub.entity.HubDeliveryAttempt">
+        <id column="id" property="id"/>
+        <result column="target_id" property="targetId"/>
+        <result column="attempt_seq" property="attemptSeq"/>
+        <result column="request_url" property="requestUrl"/>
+        <result column="request_headers" property="requestHeaders"/>
+        <result column="request_payload" property="requestPayload"/>
+        <result column="response_code" property="responseCode"/>
+        <result column="response_payload" property="responsePayload"/>
+        <result column="cost_ms" property="costMs"/>
+        <result column="error_message" property="errorMessage"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO hub_delivery_attempt (
+            target_id, attempt_seq, request_url, request_headers, request_payload,
+            response_code, response_payload, cost_ms, error_message, created_at
+        ) VALUES (
+            #{targetId}, #{attemptSeq}, #{requestUrl}, #{requestHeaders}, #{requestPayload},
+            #{responseCode}, #{responsePayload}, #{costMs}, #{errorMessage}, NOW()
+        )
+    </insert>
+
+    <select id="selectByTargetId" resultMap="BaseResultMap">
+        SELECT id, target_id, attempt_seq, request_url, request_headers, request_payload,
+               response_code, response_payload, cost_ms, error_message, created_at
+        FROM hub_delivery_attempt
+        WHERE target_id = #{targetId}
+        ORDER BY attempt_seq DESC
+    </select>
+
+</mapper>

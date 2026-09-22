@@ -16,6 +16,9 @@ public class OrderRowDto {
     /** 姓名（samplelist.name） */
     private String patientName;
 
+    /** 样本管编码（samplelist.tube_id，医院条码） */
+    private String tubeId;
+
     /** 手机号（samplelist.contact_info，可能为空） */
     private String contactInfo;
 
@@ -36,6 +39,9 @@ public class OrderRowDto {
 
     /** 是否已出报告（samplelist.report_or_not） */
     private String reportOrNot;
+
+    /** PDF报告物理文件路径（samplelist.reportPath） */
+    private String reportPath;
 
     // ==================== 推送记录（db_report_bridge.report_push_record） ====================
 

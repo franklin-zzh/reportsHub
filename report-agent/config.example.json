@@ -8,6 +8,8 @@
     "charset": "utf8mb4"
   },
   "report_root": "/data/data2025/fmt_report_data",
+  "batch_prefixes": ["P", "K"],
+  "report_sub_path": "prototype/reports/upload",
   "s3": {
     "endpoint": "https://rustfs.fmtcloud.cn",
     "region": "us-east-1",

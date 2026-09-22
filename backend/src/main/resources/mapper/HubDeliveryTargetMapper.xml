@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fmtsw.reporthub.mapper.HubDeliveryTargetMapper">
+
+    <resultMap id="BaseResultMap" type="com.fmtsw.reporthub.entity.HubDeliveryTarget">
+        <id column="id" property="id"/>
+        <result column="report_id" property="reportId"/>
+        <result column="hospital_id" property="hospitalId"/>
+        <result column="bar_code" property="barCode"/>
+        <result column="hospital_order_id" property="hospitalOrderId"/>
+        <result column="delivery_status" property="deliveryStatus"/>
+        <result column="retry_count" property="retryCount"/>
+        <result column="next_retry_time" property="nextRetryTime"/>
+        <result column="last_sent_time" property="lastSentTime"/>
+        <result column="fetched_count" property="fetchedCount"/>
+        <result column="first_fetched_at" property="firstFetchedAt"/>
+        <result column="acked_at" property="ackedAt"/>
+        <result column="fail_reason" property="failReason"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Columns">
+        id, report_id, hospital_id, bar_code, hospital_order_id, delivery_status,
+        retry_count, next_retry_time, last_sent_time, fetched_count, first_fetched_at,
+        acked_at, fail_reason, created_at, updated_at
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_delivery_target
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByReportAndHospital" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_delivery_target
+        WHERE report_id = #{reportId} AND hospital_id = #{hospitalId}
+        LIMIT 1
+    </select>
+
+    <select id="selectByReportId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_delivery_target
+        WHERE report_id = #{reportId}
+    </select>
+
+    <select id="selectByHospitalAndBarcode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_delivery_target
+        WHERE hospital_id = #{hospitalId} AND bar_code = #{barCode}
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectPendingRetries" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Columns"/>
+        FROM hub_delivery_target
+        WHERE delivery_status = 'RETRY_SCHEDULED'
+          AND next_retry_time &lt;= #{now}
+        ORDER BY next_retry_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO hub_delivery_target (
+            report_id, hospital_id, bar_code, hospital_order_id, delivery_status,
+            retry_count, next_retry_time, last_sent_time, fetched_count, first_fetched_at,
+            acked_at, fail_reason, created_at, updated_at
+        ) VALUES (
+            #{reportId}, #{hospitalId}, #{barCode}, #{hospitalOrderId}, #{deliveryStatus},
+            COALESCE(#{retryCount}, 0), #{nextRetryTime}, #{lastSentTime}, COALESCE(#{fetchedCount}, 0), #{firstFetchedAt},
+            #{ackedAt}, #{failReason}, NOW(), NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE hub_delivery_target
+        <set>
+            <if test="barCode != null">bar_code = #{barCode},</if>
+            <if test="hospitalOrderId != null">hospital_order_id = #{hospitalOrderId},</if>
+            <if test="deliveryStatus != null">delivery_status = #{deliveryStatus},</if>
+            <if test="retryCount != null">retry_count = #{retryCount},</if>
+            <if test="nextRetryTime != null">next_retry_time = #{nextRetryTime},</if>
+            <if test="lastSentTime != null">last_sent_time = #{lastSentTime},</if>
+            <if test="fetchedCount != null">fetched_count = #{fetchedCount},</if>
+            <if test="firstFetchedAt != null">first_fetched_at = #{firstFetchedAt},</if>
+            <if test="ackedAt != null">acked_at = #{ackedAt},</if>
+            <if test="failReason != null">fail_reason = #{failReason},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="incrementFetchedCount">
+        UPDATE hub_delivery_target
+        SET fetched_count = fetched_count + 1,
+            first_fetched_at = COALESCE(first_fetched_at, NOW()),
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectReconciliationSummary" resultType="com.fmtsw.reporthub.dto.ReconciliationSummaryDto">
+        SELECT
+            c.hospital_id AS hospitalId,
+            c.hospital_name AS hospitalName,
+            c.agent_name AS agentName,
+            #{date} AS reconciliationDate,
+            COUNT(t.id) AS totalCount,
+            SUM(CASE WHEN t.delivery_status = 'ACKED' THEN 1 ELSE 0 END) AS ackedCount,
+            SUM(CASE WHEN t.delivery_status = 'NOTIFIED' THEN 1 ELSE 0 END) AS notifiedCount,
+            SUM(CASE WHEN t.delivery_status IN ('PENDING', 'SENDING', 'RETRY_SCHEDULED') THEN 1 ELSE 0 END) AS pendingCount,
+            SUM(CASE WHEN t.delivery_status = 'DEAD' THEN 1 ELSE 0 END) AS deadCount,
+            SUM(COALESCE(t.fetched_count, 0)) AS totalFetchedCount
+        FROM hub_delivery_target t
+        JOIN hub_report r ON r.report_id = t.report_id
+        JOIN hub_hospital_config c ON c.hospital_id = t.hospital_id
+        WHERE r.is_latest = 1
+          AND DATE(COALESCE(r.issued_at, r.created_at)) = #{date}
+          <if test="hospitalId != null and hospitalId != ''">
+              AND c.hospital_id = #{hospitalId}
+          </if>
+        GROUP BY c.hospital_id, c.hospital_name, c.agent_name
+        ORDER BY totalCount DESC
+    </select>
+
+    <select id="selectReconciliationDetails" resultType="com.fmtsw.reporthub.dto.ReportRowDto">
+        SELECT
+            r.id AS reportDbId,
+            r.report_id AS reportId,
+            r.sample_code AS sampleCode,
+            r.tube_id AS tubeId,
+            r.patient_name AS patientName,
+            r.agent_name AS agentName,
+            c.hospital_id AS hospitalId,
+            c.hospital_name AS hospitalName,
+            r.test_item AS testItem,
+            r.version AS version,
+            (r.is_latest = 1) AS isLatest,
+            r.report_status AS reportStatus,
+            t.id AS targetId,
+            COALESCE(t.delivery_status, 'PENDING') AS deliveryStatus,
+            COALESCE(t.retry_count, 0) AS retryCount,
+            f.file_size AS fileSize,
+            f.file_name AS fileName,
+            f.compression_ratio AS compressionRatio,
+            (f.is_digitally_signed = 1) AS isDigitallySigned,
+            COALESCE(t.fetched_count, 0) AS fetchedCount,
+            t.first_fetched_at AS firstFetchedAt,
+            t.acked_at AS ackedAt,
+            t.fail_reason AS failReason,
+            r.updated_at AS updatedAt
+        FROM hub_delivery_target t
+        JOIN hub_report r ON r.report_id = t.report_id
+        JOIN hub_hospital_config c ON c.hospital_id = t.hospital_id
+        LEFT JOIN hub_report_file f ON f.id = (
+            SELECT id FROM hub_report_file
+            WHERE report_id = r.report_id
+            ORDER BY CASE WHEN file_type = 'DERIVED_COMPRESSED' THEN 1 ELSE 2 END ASC
+            LIMIT 1
+        )
+        WHERE r.is_latest = 1
+          AND DATE(COALESCE(r.issued_at, r.created_at)) = #{date}
+          <if test="hospitalId != null and hospitalId != ''">
+              AND c.hospital_id = #{hospitalId}
+          </if>
+          <if test="deliveryStatus != null and deliveryStatus != ''">
+              AND t.delivery_status = #{deliveryStatus}
+          </if>
+        ORDER BY t.id DESC
+    </select>
+
+    <select id="selectFailedTargetsForDate" resultMap="BaseResultMap">
+        SELECT t.*
+        FROM hub_delivery_target t
+        JOIN hub_report r ON r.report_id = t.report_id
+        WHERE r.is_latest = 1
+          AND t.delivery_status IN ('DEAD', 'RETRY_SCHEDULED', 'PENDING')
+          AND DATE(COALESCE(r.issued_at, r.created_at)) = #{date}
+          <if test="hospitalId != null and hospitalId != ''">
+              AND t.hospital_id = #{hospitalId}
+          </if>
+        ORDER BY t.id ASC
+    </select>
+
+</mapper>
